@@ -17,7 +17,7 @@ When something new comes up, find its kind below and put it in that one home. If
 | **Things to watch, read, play** | Cards on the task board, usually Someday/Maybe |
 | **Today's feelings and events** | The [[Journal]] |
 | **Tasks** | The task board |
-| **A project** | A note in `1-Projects/`; archive it to `4-Archives/` when done |
+| **A project** | A folder in `1-Projects/<Project>/`: the project note (why, status log) plus its research, plans and decisions. Code, specs and tests stay in the project's repo. Archive the folder to `4-Archives/` when done |
 
 ## Not sure?
 

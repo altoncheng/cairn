@@ -9,7 +9,7 @@ description: Start a new coding project from Cairn's project template, with one 
 ## The system
 
 - **Code never lives in the vault.** Each project is its own repo in the projects folder (config `projects_dir`, default `~/Code`).
-- **The vault gets one pointer note per project** at `Wiki/1-Projects/<Name>/<Name>.md`: the why, decisions and a status log. Specs, code and tests stay in the repo.
+- **The vault gets one pointer note per project** at `Wiki/1-Projects/<Name>/<Name>.md`: the why, decisions and a status log. Research and plan notes go in the same folder. Specs, code and tests stay in the repo.
 
 ## Steps
 

@@ -26,7 +26,7 @@ Step up one size if **any** of these hold: it crosses a one-way door; it takes m
 
 ## Phase 0: brief (Project only, before any code)
 
-Fill in `docs/brief.md` in the repo; keep it to one page.
+Fill in `docs/brief.md` in the repo; keep it to one page. Research behind it (comparisons, reading, interviews) goes in the project's vault folder, `Wiki/1-Projects/<Name>/`, not the repo; the brief and specs cite the conclusions.
 
 1. **Problem:** what problem, for whom, in three sentences or fewer.
 2. **Goal:** which goal in `Wiki/2-Areas/Growth/Goals.md` this serves, or "none" (fine for fun projects, but say so).
