@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "Card tag or label -> destination, for kanban_to_journal.py. Copy to <vault>/AI/routes.json.",
+    "Put a tag like [Journal] in a card in the inbox column (title or note), or give the",
+    "card a Journal label, and the card moves to that route's destination. Tags are",
+    "case-insensitive; each route may declare 'aliases'. An optional qualifier after",
+    "':' or '-' ([Growth: win]) is kept as a leading (win) marker.",
+    "",
+    "format 'log':  append under a '## MM/DD/YYYY' heading in 'file' as '- text';",
+    "               the card then goes to the vault's .trash folder.",
+    "format 'card': move the card note into 'folder' and re-stamp it with 'board'",
+    "               and 'column', so it shows at the top of that column."
+  ],
+  "routes": {
+    "journal": {"format": "log", "file": "Active/Journal.md", "create_if_missing": false},
+    "growth": {
+      "format": "log",
+      "file": "Wiki/2-Areas/Growth/Growth Log.md",
+      "create_if_missing": true,
+      "frontmatter": {"type": "Log", "description": "Wins, failures, and what changed. Fed from Growth-labeled cards.", "tags": ["growth", "log"]}
+    },
+    "dream": {
+      "format": "card",
+      "aliases": ["dreams", "dreamt", "dreamed"],
+      "folder": "Wiki/2-Areas/Dreams",
+      "board": "Dreams",
+      "column": "Dream"
+    }
+  }
+}

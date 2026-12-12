@@ -1,0 +1,39 @@
+{
+  "_readme": "Copy to <vault>/AI/okf.config.json and edit. Every key is optional; leave one out to keep the default (see DEFAULTS in cairn/okf_common.py). Paths are vault-relative with / separators. A feature whose note or folder doesn't exist is skipped.",
+  "board": {
+    "name": "Tasks",
+    "dir": "Active/Tasks",
+    "inbox_column": "Next actions",
+    "projects_column": "Projects"
+  },
+  "journal": {
+    "file": "Active/Journal.md",
+    "archives": "Wiki/2-Areas/Journal/Archives"
+  },
+  "growth": {
+    "goals": "Wiki/2-Areas/Growth/Goals.md",
+    "traits": "Wiki/2-Areas/Growth/Traits.md",
+    "lessons": "",
+    "game_dir": "",
+    "camp_link": ""
+  },
+  "guard": {
+    "watched": ["Wiki/", "Active/"],
+    "skip_names": [],
+    "own_writing": []
+  },
+  "scorecard": {
+    "repos": ["~/Code/*"],
+    "measures": [
+      {"goal": "Build", "label": "Releases this quarter", "source": "releases", "target": "releases_per_quarter"},
+      {"goal": "Build", "label": "Weeks with a commit", "source": "commit_weeks", "target": "commit_weeks_per_quarter"},
+      {"goal": "Mind", "label": "Journal entries, last 7 days", "source": "journal", "target": "journal_entries_per_week"},
+      {"goal": "Mind", "label": "Meditate days, last 7", "source": "habit", "template": "Meditate", "target": "meditate_days_per_week"}
+    ],
+    "applications": ""
+  },
+  "sync": {
+    "config_dirs": [".obsidian"],
+    "not_on_phone": []
+  }
+}
