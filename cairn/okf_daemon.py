@@ -35,6 +35,7 @@ LOG_FILE = os.path.join(VAULT_PATH, 'log.md')
 
 EXCLUDED_DIRS = set(cfg("index", "exclude_dirs"))
 EXCLUDED_FILES = set(cfg("index", "exclude_files"))
+ROOT_INSTRUCTIONS = {'AGENTS.md', 'CLAUDE.md', 'GEMINI.md'}
 
 # Non-Markdown files that can't hold YAML frontmatter get sidecar metadata in the
 # DB only (searchable by filename via FTS, listed in directory indexes).
@@ -458,6 +459,12 @@ def ai_mode():
 
 def main():
     print("Starting OKF Zero-Touch Daemon...")
+    try:
+        import init as cairn_init
+        for rel in cairn_init.restore_system_files(VAULT_PATH):
+            print(f"  restored missing system file from the templates: {rel}")
+    except Exception as e:  # a missing template must never stop indexing
+        print(f"  system file check failed: {e}")
     conn = init_db()
     
     modified_dirs = set()
@@ -478,6 +485,8 @@ def main():
             if file.endswith('.md'):
                 if file in ('index.md', 'log.md', 'log_archive.md'):
                     continue
+                if root == VAULT_PATH and file in ROOT_INSTRUCTIONS:
+                    continue  # agents read these directly; never AI-describe instructions
                 valid_files.add(rel_path)
                 try:
                     changed, fm_updated = process_file(filepath, conn)

@@ -350,7 +350,7 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
     now = now or datetime.datetime.now()
     cards = read_cards(vault)
     projects = [c for c in cards if c["status"] == PROJECTS]
-    # labeled Thought/Journal/... cards are about to be moved off by the router
+    # cards in the filing flow show under their own heading
     nexts = sorted((c for c in cards if c["status"] == INBOX
                     and not any(l.lower() in ROUTED_LABELS for l in c["labels"])),
                    key=lambda c: c["position"])
@@ -462,7 +462,7 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
     return "\n".join(head) + "\n" + text.rstrip() + "\n"
 
 
-ROUTED_LABELS = ("thought", "proposed", "approve", "journal", "growth", "dream", "dreams")
+ROUTED_LABELS = ("thought", "proposed", "approve")
 
 
 def write_now(vault=VAULT_PATH, today=None):

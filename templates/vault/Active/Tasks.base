@@ -1,0 +1,45 @@
+filters:
+  and:
+    - board == "Tasks"
+formulas:
+  order: if(position.isType("number"), position, 1000000)
+views:
+  - type: kanban
+    name: Board
+    filters:
+      and:
+        - status != "Archive"
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - Next actions
+      - Waiting for
+      - Projects
+      - Someday/Maybe
+      - Won't do
+    order:
+      - file.name
+      - labels
+    sort:
+      - property: formula.order
+        direction: ASC
+      - property: file.ctime
+        direction: ASC
+    columnWidth: 220
+  - type: kanban
+    name: Archive
+    filters:
+      and:
+        - status == "Archive"
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - Archive
+    order:
+      - file.name
+      - labels
+    sort:
+      - property: file.mtime
+        direction: DESC

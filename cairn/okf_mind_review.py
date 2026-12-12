@@ -139,9 +139,10 @@ def mark_done(vault, data_dir, today):
 
 def report(vault, data_dir):
     state = load_state(data_dir)
-    through = datetime.date.fromisoformat(state.get("journal_through", "2026-06-30"))
+    through = datetime.date.fromisoformat(state.get("journal_through", "1900-01-01"))
     new = new_entries(vault, through)
-    lines = ["# New since %s (last review: %s)" % (through, state.get("last_review") or "never"), ""]
+    since = "the start" if through.year < 1950 else through.isoformat()
+    lines = ["# New since %s (last review: %s)" % (since, state.get("last_review") or "never"), ""]
     words = sum(len(b.split()) for _, b in new)
     lines.append("## Journal: %d entries, %d words" % (len(new), words))
     lines.extend(b + "\n" for _, b in new)
@@ -164,7 +165,7 @@ def main():
         return
     text, state = report(VAULT_PATH, DATA_DIR)
     if "--status" in sys.argv:
-        print(json.dumps(state or {"journal_through": "2026-06-30 (default)"}, indent=1))
+        print(json.dumps(state or {"journal_through": "none yet: the first review reads every entry"}, indent=1))
         return
     print(text)
 

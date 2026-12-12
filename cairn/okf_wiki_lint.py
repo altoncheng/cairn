@@ -93,27 +93,12 @@ def is_empty(body):
     return not re.sub(r"[\s\-*>|_`]+", "", rest)
 
 
-ROUTES = rel(cfg("routes"))
-
-
-def route_targets(vault):
-    """Notes that kanban_to_journal fills from labeled cards ([Growth] -> Growth Log).
-    They may be empty while they wait for entries, and the cron is what feeds them."""
-    try:
-        with open(os.path.join(vault, ROUTES), encoding="utf-8") as fh:
-            routes = json.load(fh).get("routes", {})
-    except (OSError, ValueError):
-        return set()
-    return {r["file"] for r in routes.values() if isinstance(r, dict) and r.get("file")}
-
-
 def lint(vault=VAULT_PATH, today=None):
     today = today or datetime.date.today()
     files, notes = vault_files(vault)
     exists = resolver(files)
     linked = set()                              # lowercase names and paths that something links to
     broken, unwritten, empty = [], {}, []
-    fed = route_targets(vault)
     for rel in notes:
         if rel in GENERATED or rel.endswith("/index.md"):
             continue
@@ -133,7 +118,7 @@ def lint(vault=VAULT_PATH, today=None):
                         broken.append((rel, target.strip()))
                 else:
                     unwritten[rel] = unwritten.get(rel, 0) + 1
-        if rel.startswith("Wiki/") and is_empty(body) and rel not in fed:
+        if rel.startswith("Wiki/") and is_empty(body):
             empty.append(rel)
 
     def is_linked(rel):
@@ -141,7 +126,7 @@ def lint(vault=VAULT_PATH, today=None):
         name = low.rsplit("/", 1)[-1]
         return bool({low, low[:-3], name, name[:-3]} & linked)
     orphans = [n for n in notes if n.startswith(ORPHAN_ROOTS) and not is_linked(n)
-               and not n.endswith("/index.md") and n not in fed]
+               and not n.endswith("/index.md")]
     stale = okf_memory.check_working_memory(vault, today)
     return {"date": today.isoformat(), "notes": len([n for n in notes if n.startswith("Wiki/")]),
             "broken": broken, "empty": empty,

@@ -1,6 +1,6 @@
 """Read and write Obsidian Bases kanban cards (one Markdown note per card).
 
-Shared by kanban_to_journal.py and okf_file_thoughts.py. Standard library only,
+Used by okf_file_thoughts.py. Standard library only,
 Python 3.7+ (a bare system Python from cron has no PyYAML).
 
 Card layout, as written by the Kanban to Bases plugin and by the Bases "+ New"
@@ -224,3 +224,36 @@ def trash(path):
         dest = os.path.join(TRASH, "%s %s%s" % (stem, time.strftime("%Y%m%d-%H%M%S"), ext))
     shutil.move(path, dest)
     return dest
+
+
+def clean(text, tag):
+    return re.sub(r"[ \t]{2,}", " ", tag.sub("", text)).strip()
+
+
+def split_card(card, tag):
+    """(head, rest): the card's one-line text and its remaining note lines, with
+    the given tag removed from both. An unrenamed "Untitled" card takes its
+    head from the first line of its note."""
+    title = "" if UNTITLED.match(card.title) else clean(card.title, tag)
+    lines = [l.rstrip() for l in card.body.split("\n")]
+    lines = [clean(l, tag) if tag.search(l) else l for l in lines]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not title and lines:
+        title = lines.pop(0).strip()
+    # cards converted from the old board keep a truncated title's full first line
+    # as the first body line — don't log it twice
+    stem = re.sub(r" \(\d+\)$", "", title).rstrip(".…")  # "Name (2)" from a name clash
+    if lines and stem and lines[0].strip().startswith(stem):
+        title = lines.pop(0).strip()
+    elif lines and title.endswith("…"):
+        # Goals titles hold the whole card joined with " · " and, when too long for
+        # a file name, end in "…" with the full text kept in the note: log the note
+        squash = lambda s: re.sub(r"[\W_]+", "", s.lower())
+        if squash(" ".join(lines)).startswith(squash(stem)):
+            title = lines.pop(0).strip()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    return title, lines

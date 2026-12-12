@@ -33,7 +33,7 @@ sys.dont_write_bytecode = True
 from okf_common import VAULT_PATH, DATA_DIR, load_env, ask_claude, in_card_folder, cfg, rel  # noqa: E402
 
 import bases_cards as bc  # noqa: E402
-from kanban_to_journal import split_card  # noqa: E402
+split_card = bc.split_card
 
 BOARD = cfg("board", "name")
 BOARD_DIR = rel(cfg("board", "dir"))

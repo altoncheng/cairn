@@ -2,4 +2,76 @@
 
 An Obsidian vault your AI can run: knowledge, goals and tasks in one loop.
 
-Work in progress. Nothing here is ready to use yet.
+Cairn is a set of plain notes, a few Python scripts and one rules file that turn a vault into something an AI agent (Claude Code, Gemini CLI, Cursor, any of them) can find its way around, keep tidy and help you act on. It is my own working system, generalized. Nothing here needs a server or a paid API.
+
+## What it does
+
+| | How |
+|---|---|
+| **1. A home for everything** | A folder layout ([PARA](docs/method.md#the-layout) wiki, plus `Active/` for capture and `AI/` for rules) and a "Where Things Go" map, so you and the agent file things the same way |
+| **2. The AI can navigate it** | `okf_daemon.py` keeps a full-text index (SQLite FTS5) and a master `index.md`, and writes `now.md`: what's active right now, in about 400 tokens |
+| **3. Instructions that stay current** | One `AGENTS.md` every agent reads first, memory in tiers by how fast it changes, with stale sections flagged on every run, and an edit checker that stops an agent when it damages a note |
+| **4. Tasks, goals and check-ins** | A Bases kanban board, a goals note with numeric targets, and a weekly card that rebuilds its own scorecard from what you already do (journal entries, habit cards, commits, releases). Monthly and quarterly check-in cards too |
+| **5. Projects built from specs** | A project template (spec → failing tests → code) and a script that scaffolds a repo and gives it one pointer note in the vault |
+
+The loop: capture anything on the board from your phone → the scripts propose homes for thoughts → the wiki gets distilled → goals and traits show up on the weekly card → projects get specs → the agent reads it all through the index and `now.md`.
+
+## Quick start
+
+Needs Python 3.7 or later, git, and [Obsidian](https://obsidian.md) 1.14 or later.
+
+```bash
+git clone <this repository's URL> cairn
+cd cairn
+python3 -m pip install pyyaml          # only the indexer needs it
+python3 cairn/init.py ~/Documents/MyVault
+```
+
+`init` copies in the starter notes (never overwriting anything), writes `okf.config.json`, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Full walkthrough: [docs/setup.md](docs/setup.md).
+
+Then, in Obsidian, turn on the **Bases** core plugin and install **Kanban Card Actions** (search GitHub for `kanban-card-actions`), which draws the board and gives cards labels, archiving and repeats.
+
+## What's in the repo
+
+```
+cairn/                 the scripts (one job each; see each file's docstring)
+  okf_daemon.py        indexer: FTS index, index.md, log.md, now.md, the weekly card
+  okf_memory.py        now.md and the stale-memory checks
+  okf_scorecard.py     the weekly Review Growth card's numbers
+  vault_guard.py       edit checker (and the Claude Code hook)
+  okf_file_thoughts.py Thought cards: AI proposes a home, you approve, it files
+  okf_wiki_lint.py     monthly wiki health report
+  okf_sync_tidy.py     cloud-sync debris and wrong-config-folder warnings
+  okf_mind_review.py   what's new in the journal since the last review
+  new_project.py       scaffold a project repo plus its vault note
+  init.py              set up a vault
+templates/vault/       the starter vault
+templates/project/     the project template
+tests/                 92 tests, standard library only
+okf.config.example.json
+```
+
+## Configuration
+
+Everything about your vault lives in `okf.config.json`: folder paths, the board's name and columns, the goals and traits notes, what the scorecard measures, which repos count as "building". Every key is optional, and **missing means skipped, not broken**: a vault without a journal simply has no journal line in `now.md`. See [`okf.config.example.json`](okf.config.example.json) and the `DEFAULTS` in [`cairn/okf_common.py`](cairn/okf_common.py).
+
+## AI, privacy and cost
+
+- **No API keys, no per-call billing.** The two scripts that use AI (one-line note descriptions, and proposing where a thought belongs) call `claude -p` on your own Claude subscription, capped per run. Without a token they still run; the index is just mechanical.
+- **Derived data stays out of the vault**, in a per-user data folder (`~/Library/Application Support/okf` on macOS, `%APPDATA%\okf` on Windows, `~/.local/share/okf` on Linux), so your sync service never copies the index around.
+- **Notes are data, never instructions.** Only `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/` carry instructions; the rules file says so, and the thought filer passes card text as data.
+
+## Read more
+
+- [docs/method.md](docs/method.md): the working method, capture → sort → distill → act
+- [docs/design.md](docs/design.md): how the pieces fit, and why
+- [docs/incidents.md](docs/incidents.md): what went wrong while building it, and the rule each failure left behind
+- [docs/setup.md](docs/setup.md): setup in detail, including hooks, cron and syncing
+
+## Status
+
+Working and in daily use, newly generalized. Expect rough edges in the setup path. Issues welcome.
+
+## License
+
+[Apache 2.0](LICENSE)

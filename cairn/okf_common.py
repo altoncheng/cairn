@@ -4,8 +4,10 @@ Where things live:
 
   OKF_VAULT_PATH  vault root. Default: the vault this folder sits in (when the scripts
                   are installed at <vault>/AI/Scripts), else the "vault" key in the config.
-  OKF_CONFIG      config file. Default: <vault>/AI/okf.config.json. Every key is optional;
-                  DEFAULTS below describe the layout Cairn's templates create.
+  OKF_CONFIG      config file. Default: <vault>/AI/okf.config.json if the vault is known,
+                  else okf.config.json at the repo root (written by `init.py`, git-ignored).
+                  Every key is optional; DEFAULTS below describe the layout Cairn's
+                  templates create.
   OKF_DATA_DIR    derived indexes, baselines, backups. Default: the config's "data_dir",
                   else a per-user folder outside the vault (see default_data_dir), so cloud
                   sync never copies the regenerable index to every device.
@@ -21,13 +23,14 @@ import sys
 
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_NAME = "okf.config.json"
+REPO_CONFIG = os.path.join(os.path.dirname(SCRIPTS_DIR), CONFIG_NAME)
 
 # Paths are vault-relative, with "/" separators. Anything missing from the user's
 # config falls back to these. A feature whose file or folder doesn't exist is skipped.
 DEFAULTS = {
     "data_dir": "",
     "memory_dir": "AI/Memory",
-    "routes": "AI/routes.json",             # card tag/label -> destination (kanban_to_journal.py)
+    "projects_dir": "~/Code",               # where new_project.py puts new repos
     "board": {
         "name": "Tasks",                    # the `board:` property of its cards
         "dir": "Active/Tasks",              # card folder (Bases board: <dir>.base beside it)
@@ -96,7 +99,12 @@ def _vault_from_location():
 
 def load_config(vault, path=None):
     """DEFAULTS merged with the user's config file (missing file = defaults)."""
-    path = path or os.environ.get("OKF_CONFIG") or (os.path.join(vault, "AI", CONFIG_NAME) if vault else "")
+    if not path:
+        path = os.environ.get("OKF_CONFIG") or ""
+    if not path and vault and os.path.isfile(os.path.join(vault, "AI", CONFIG_NAME)):
+        path = os.path.join(vault, "AI", CONFIG_NAME)
+    if not path:
+        path = REPO_CONFIG
     user = {}
     if path and os.path.isfile(path):
         with open(path, encoding="utf-8") as fh:
@@ -118,8 +126,7 @@ if not VAULT_PATH and CONFIG.get("vault"):
     VAULT_PATH = os.path.expanduser(CONFIG["vault"])
 DATA_DIR = (os.environ.get("OKF_DATA_DIR") or os.path.expanduser(CONFIG.get("data_dir") or "")
             or default_data_dir())
-ENV_FILE = os.environ.get("OKF_ENV_FILE") or (os.path.join(VAULT_PATH, "AI", "Scripts", ".env") if VAULT_PATH
-                                              else os.path.join(SCRIPTS_DIR, ".env"))
+ENV_FILE = os.environ.get("OKF_ENV_FILE") or os.path.join(SCRIPTS_DIR, ".env")  # beside the scripts
 
 
 def cfg(*keys):

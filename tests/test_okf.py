@@ -114,6 +114,110 @@ class Config(unittest.TestCase):
         self.assertTrue(okf_common.default_data_dir().endswith("okf"))
 
 
+class Init(unittest.TestCase):
+    """init.py: copies the starter vault in without touching anything that exists."""
+
+    def setUp(self):
+        import init
+        self.init = init
+        self.root = tempfile.mkdtemp(prefix="okf-init-")
+        self.vault = os.path.join(self.root, "vault")
+        self.saved = init.CONFIG
+        init.CONFIG = os.path.join(self.root, "okf.config.json")   # never the repo's own
+
+    def tearDown(self):
+        self.init.CONFIG = self.saved
+        shutil.rmtree(self.root)
+
+    def run_init(self, dry_run=False):
+        lines = []
+        code = self.init.init(self.vault, dry_run=dry_run, out=lines.append)
+        return code, "\n".join(lines)
+
+    def test_dry_run_writes_nothing(self):
+        code, text = self.run_init(dry_run=True)
+        self.assertEqual(code, 0)
+        self.assertIn("would create AGENTS.md", text)
+        self.assertFalse(os.path.exists(self.vault))
+        self.assertFalse(os.path.exists(self.init.CONFIG))
+
+    def test_new_vault_gets_the_starter_notes_config_and_hooks(self):
+        self.assertEqual(self.run_init()[0], 0)
+        for rel in ("AGENTS.md", "AI/Memory/working_memory.md", "Active/Tasks.base",
+                    "Active/Tasks/Repeats/Review Growth.md", "Wiki/2-Areas/Growth/Goals.md",
+                    "Wiki/4-Archives"):
+            self.assertTrue(os.path.exists(os.path.join(self.vault, rel)), rel)
+        self.assertFalse(os.path.exists(os.path.join(self.vault, "Wiki", "4-Archives", ".gitkeep")))
+        with open(self.init.CONFIG) as fh:
+            config = json.load(fh)
+        self.assertEqual(config["vault"], self.vault)
+        self.assertNotIn("_readme", config)
+        with open(os.path.join(self.vault, ".claude", "settings.json")) as fh:
+            hooks = json.load(fh)["hooks"]
+        self.assertIn("--hook", hooks["PostToolUse"][0]["hooks"][0]["command"])
+
+    def test_dates_are_filled_in(self):
+        code = self.init.init(self.vault, out=lambda *_: None, today=datetime.date(2027, 11, 17))
+        with open(os.path.join(self.vault, "AI", "Memory", "working_memory.md")) as fh:
+            self.assertIn("> verified 2027-11-17", fh.read())
+        with open(os.path.join(self.vault, "Active", "Journal.md")) as fh:
+            self.assertIn("## 11/17/2027", fh.read())
+        reps = os.path.join(self.vault, "Active", "Tasks", "Repeats")
+        for name, start in (("Review Growth", "2027-11-22"), ("Distill thoughts", "2027-11-21"),
+                            ("Wiki health check", "2027-12-01"), ("Quarterly check-in", "2028-01-01")):
+            with open(os.path.join(reps, name + ".md")) as fh:
+                self.assertIn("repeat_start: " + start, fh.read(), name)
+        for dp, dn, fn in os.walk(self.vault):
+            for f in fn:
+                with open(os.path.join(dp, f), encoding="utf-8") as fh:
+                    self.assertNotIn("{{", fh.read(), f)
+
+    def test_existing_files_are_never_overwritten(self):
+        os.makedirs(os.path.join(self.vault, "Active"))
+        with open(os.path.join(self.vault, "Active", "Journal.md"), "w") as fh:
+            fh.write("mine")
+        self.run_init()
+        with open(os.path.join(self.vault, "Active", "Journal.md")) as fh:
+            self.assertEqual(fh.read(), "mine")
+        code, text = self.run_init()          # a second run adds nothing
+        self.assertNotIn("created", text)
+
+    def test_starter_vault_matches_the_default_config(self):
+        import okf_common
+        d = okf_common.DEFAULTS
+        for rel in (d["board"]["dir"] + ".base", d["journal"]["file"], d["growth"]["goals"],
+                    d["growth"]["traits"], d["memory_dir"] + "/working_memory.md"):
+            self.assertTrue(os.path.exists(os.path.join(self.init.TEMPLATE, rel)), rel)
+
+
+class SystemFiles(Sandbox):
+    def test_daemon_restores_missing_system_files_and_keeps_existing_ones(self):
+        self.write("AGENTS.md", "mine\n")
+        self.run_script("okf_daemon.py")
+        self.assertEqual(self.read("AGENTS.md"), "mine\n")
+        self.assertIn("# Working Memory", self.read("AI/Memory/working_memory.md"))
+        self.assertNotIn("{{", self.read("AI/Memory/working_memory.md"))
+        self.assertFalse(os.path.exists(os.path.join(self.vault, "Active", "Journal.md")))  # user data: never
+
+
+class NewProject(Sandbox):
+    def test_scaffolds_repo_and_pointer_note(self):
+        import new_project
+        self.assertEqual(new_project.slugify("My Game: Tides!"), "my-game-tides")
+        code = os.path.join(self.root, "code")
+        repo, note = new_project.new_project("Tide Game", "a game: about tides", projects_dir=code,
+                                             vault=self.vault, today=datetime.date(2027, 2, 1), git=False)
+        self.assertEqual(repo, os.path.join(code, "tide-game"))
+        with open(os.path.join(repo, "AGENTS.md")) as fh:
+            self.assertNotIn("<PROJECT NAME>", fh.read())
+        self.assertTrue(os.path.isdir(os.path.join(repo, "specs")))
+        text = self.read("Wiki/1-Projects/Tide Game/Tide Game.md")
+        self.assertTrue(extract_frontmatter(text)[0])
+        self.assertIn("started: 2027-02-01", text)
+        with self.assertRaises(FileExistsError):
+            new_project.new_project("Tide Game", projects_dir=code, vault=self.vault, git=False)
+
+
 class ExtractFrontmatter(unittest.TestCase):
     def test_normal(self):
         self.assertEqual(extract_frontmatter("---\ntype: A\n---\nbody\n"), ("type: A", "body\n"))
@@ -891,9 +995,6 @@ class WikiLint(Sandbox):
         self.write("Wiki/2-Areas/Child.md", "Real text, links back to [[Wiki/2-Areas/Hub|Hub]].\n")
         self.write("Wiki/3-Resources/Lonely.md", "Nothing links here.\n")      # resource: not an orphan
         self.write("Wiki/2-Areas/Lost.md", "Nothing links here either.\n")  # area: orphan
-        self.write("Wiki/2-Areas/Growth Log.md", "---\ntype: Log\n---\n# Growth Log\n")
-        self.write("AI/routes.json",
-                   '{"routes": {"growth": {"format": "log", "file": "Wiki/2-Areas/Growth Log.md"}}}')
         self.write("Wiki/3-Resources/Empty.md", "---\ntype: Reference\n---\n# Empty\n\n## Later\n- \n")
         self.write("Wiki/3-Resources/index.md", "[[Lonely]] [[Empty]]\n")   # generated: doesn't count
         self.write("index.md", "[[Lonely]]\n")
@@ -905,7 +1006,6 @@ class WikiLint(Sandbox):
         self.assertEqual(r["broken"], [("Wiki/2-Areas/Hub.md", "Old/Moved Note")])
         self.assertEqual(r["unwritten"], [("Wiki/2-Areas/Hub.md", 1)])
         self.assertEqual(r["empty"], ["Wiki/3-Resources/Empty.md"])
-        # Growth Log is fed by the journal cron: neither empty nor an orphan while it waits
         self.assertEqual(r["orphans"], ["Wiki/2-Areas/Lost.md"])
 
     def test_report_is_a_tick_list_and_now_md_shows_counts(self):

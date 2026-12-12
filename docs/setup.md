@@ -1,0 +1,97 @@
+# Setup
+
+## 1. Get the code
+
+```bash
+git clone <this repository's URL> cairn
+cd cairn
+python3 -m pip install pyyaml
+```
+
+Python 3.7 or later. Only the indexer needs PyYAML; if cron uses a different Python than your shell (on macOS, `/usr/bin/python3`), install it for that one too.
+
+## 2. Set up a vault
+
+```bash
+python3 cairn/init.py ~/Documents/MyVault --dry-run   # see what it would write
+python3 cairn/init.py ~/Documents/MyVault
+```
+
+It works on a new folder or on a vault you already use. It only creates files that don't exist, and it never overwrites or deletes anything. It writes:
+
+- the starter notes (`AGENTS.md`, `AI/` memory and skills, the task board, the journal, Goals, Traits, Where Things Go), with today's dates filled in;
+- `okf.config.json` in the repo (git-ignored), pointing at the vault;
+- `<vault>/.claude/settings.json` with the edit-checker hooks, if the vault doesn't have one.
+
+From then on the indexer also restores any missing system file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, working memory, profile, skill registry) on each run, again never overwriting. It never creates user data such as boards or the journal.
+
+**Existing vault?** Point the config at your own folders instead of the starter ones: the board, the journal, the goals and traits notes. Anything you leave out is skipped.
+
+## 3. Obsidian
+
+1. Open the vault. In Settings → Core plugins, turn on **Bases**.
+2. Install **Kanban Card Actions** (search GitHub for `kanban-card-actions`; its README lists the install options). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
+3. Open `Active/Tasks.base`.
+
+## 4. The edit checker
+
+```bash
+python3 cairn/vault_guard.py --init     # first baseline
+python3 cairn/vault_guard.py            # strict check of every watched note
+```
+
+The hooks `init` wrote are:
+
+```json
+{"hooks": {
+  "PreToolUse":  [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"<repo>/cairn/vault_guard.py\" --hook"}]}],
+  "PostToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 \"<repo>/cairn/vault_guard.py\" --hook"}]}]
+}}
+```
+
+If your vault already had `.claude/settings.json`, add them yourself. Accept an intended change with `python3 cairn/vault_guard.py --accept "<vault-relative path>"`.
+
+## 5. AI descriptions and filing (optional)
+
+```bash
+claude setup-token
+```
+
+Put the token it prints in `cairn/.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (git-ignored). Without it, everything runs; notes just don't get AI descriptions and Thought cards aren't proposed homes.
+
+## 6. Run it, then schedule it
+
+```bash
+python3 cairn/okf_daemon.py
+```
+
+Then `crontab -e` (on Windows, Task Scheduler):
+
+```
+0 */6 * * *  python3 "<repo>/cairn/okf_daemon.py"
+*/30 * * * * python3 "<repo>/cairn/okf_file_thoughts.py"
+0 * * * *    python3 "<repo>/cairn/okf_sync_tidy.py"
+0 3 1 * *    python3 "<repo>/cairn/okf_wiki_lint.py"
+```
+
+`init` prints these with your paths filled in. Every script that changes notes takes `--dry-run`.
+
+## 7. Make it yours
+
+1. `AI/Memory/profile_light.md`: who you are and how agents should talk to you.
+2. `Wiki/2-Areas/Growth/Goals.md`: your goals (`### N. Name: why`) and targets.
+3. `okf.config.json` → `scorecard.measures`: what the weekly card counts for each goal.
+4. `Wiki/Where Things Go.md`: where each kind of knowledge lives for you.
+5. `AGENTS.md`: add a rule each time an agent does something it shouldn't do again.
+
+## Running the tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Every test runs in a throwaway vault and data folder with AI turned off, so it never touches yours.
+
+## Optional: a growth game
+
+`growth.game_dir` and `growth.camp_link` let the weekly card link to a game's camp screen, and the indexer writes a `Main Quests.md` note (goals and measures as properties) into that folder for the game to show. Cairn works the same without one.
