@@ -1,0 +1,26 @@
+# Specs
+
+What's being built next, in order. Each item is sized with the playbook (see `AGENTS.md`), names the journey or assumption it serves from `docs/brief.md`, and says whether it crosses a one-way door. A Feature gets a spec file here (`specs/<slug>.md`, from `_TEMPLATE.md`) before any code; a Change goes straight to a failing test.
+
+Order rule: work that tests the brief's riskiest assumption and kill criteria comes before new features. There's no point polishing something the evaluation might say to cut.
+
+## Queue
+
+| # | Item | Serves | Size | Door | Status |
+|---|---|---|---|---|---|
+| 1 | **Evaluation, repeated and published.** Three runs per task in each condition (full system, built-in memory only, notes only), and a public `docs/evaluation.md` that says plainly where the system didn't help | Riskiest assumption (value) | Feature | two-way, but it's the claim the README makes | Not started |
+| 2 | **Fresh-setup check.** A CI job that runs `init.py` on an empty vault, then the guard's `--init`, the indexer, the filer and the scorecard, and checks `now.md`; plus a timed run-through of `docs/setup.md` by someone new | Second assumption (feasibility), the 30-minute kill criterion | Feature | two-way | Not started |
+| 3 | **Pin CI actions** to commit SHAs, with Dependabot to update them | Privacy and safety (I13) | Change | two-way | Not started |
+| 4 | **The owner's vault runs from this repo** instead of its own copies of the scripts, so Cairn is what's actually used every day | Every journey; keeps Cairn honest | Feature | one-way (the scripts edit real notes) | Not started |
+| 5 | **Inbox sections and a duplicate check** for filing: wiki pages can have an `## Inbox` heading the filer prefers, and it warns when a thought is already in the target page | Journey 1, capture without deciding | Feature | one-way (writes notes; new text format in §4.4) | Not started |
+| 6 | **Calendar as a scorecard source,** for goals like exercise that live on a calendar | Journey 3, the week in numbers | Feature | one-way (new config source) | Not started |
+| 7 | **Windows run-through:** run every script on Windows, document Task Scheduler in `docs/setup.md` | Second assumption (feasibility) | Feature | two-way | Not started |
+| 8 | **One writer at a time:** a lock so two machines running the scheduled jobs on one synced vault can't both write | Journey 5; invariant I1 | Feature | one-way | Not started |
+
+**Later or maybe:** rename the `okf_*` scripts (one-way: everyone's cron lines change); optional tools for bulk wiki moves and import cleanup.
+
+**Out of scope** (see the brief): teams and shared vaults, a hosted service, paid APIs, a growth game inside Cairn.
+
+## Done
+
+Everything built before the playbook existed is described in `docs/design.md` rather than in specs: the indexer, memory tiers, the edit checker, the board and filing flow, the scorecard, housekeeping, the starter vault and `init.py`, the project template and the playbook itself. New work from here on gets a row above and, for a Feature, a spec file.

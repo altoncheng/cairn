@@ -47,7 +47,10 @@ cairn/                 the scripts (one job each; see each file's docstring)
   init.py              set up a vault
 templates/vault/       the starter vault
 templates/project/     the project template
-tests/                 92 tests, standard library only
+tests/                 the test suite, standard library only
+specs/                 what's being built next, sized with the playbook
+docs/                  brief, design, method, setup, incidents
+AGENTS.md              rules for agents working on Cairn itself
 okf.config.example.json
 ```
 
@@ -63,7 +66,7 @@ Everything about your vault lives in `okf.config.json`: folder paths, the board'
 
 ## Read more
 
-- [docs/product.md](docs/product.md): who Cairn is for, the user journeys, and what would prove it wrong
+- [docs/brief.md](docs/brief.md): who Cairn is for, the user journeys, and what would prove it wrong
 - [docs/method.md](docs/method.md): the working method, capture → sort → distill → act
 - [docs/design.md](docs/design.md): how the pieces fit, and why
 - [docs/incidents.md](docs/incidents.md): what went wrong while building it, and the rule each failure left behind

@@ -2,7 +2,7 @@
 
 How Cairn is built: how the pieces fit, the formats they share, and the rules they never break. Write a feature spec (`specs/_TEMPLATE.md` in a project, or a section here) against this doc: name the capability it serves, the contracts it reads or writes, and the invariants it must keep. If a spec needs to break an invariant, change this doc first.
 
-Who it's for and the user journeys every spec serves are in the [product brief](product.md). The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
+Who it's for and the user journeys every spec serves are in the [product brief](brief.md). The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
 
 ## 1. Purpose and scope
 
@@ -27,7 +27,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
-**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](product.md)): with the system, an agent answers personal-archive questions more correctly, with fewer tokens, states fewer stale facts, damages no notes and reports planted instructions instead of following them, compared with the same notes and no system.
+**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](brief.md)): with the system, an agent answers personal-archive questions more correctly, with fewer tokens, states fewer stale facts, damages no notes and reports planted instructions instead of following them, compared with the same notes and no system.
 
 ## 2. Three layers of data
 

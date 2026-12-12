@@ -1,6 +1,6 @@
 # Brief: Cairn
 
-The story behind Cairn, in the same one-page format every Cairn project starts with (`templates/project/docs/brief.md`). The [design doc](design.md) says how it's built; this says who it's for and what using it should feel like. Every Cairn spec names one of the journeys below.
+The story behind Cairn, in the same one-page format every Cairn project starts with (`templates/project/docs/brief.md`); Cairn is built with its own playbook. The [design doc](design.md) says how it's built; this says who it's for and what using it should feel like. Every Cairn spec names one of the journeys below.
 
 ## Problem
 

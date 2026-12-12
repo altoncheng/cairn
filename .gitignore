@@ -11,6 +11,10 @@
 
 # Docs and code (added one at a time as they're generalized)
 !README.md
+!AGENTS.md
+!CLAUDE.md
+!GEMINI.md
+!specs/*.md
 !LICENSE
 !docs/*.md
 !cairn/*.py
