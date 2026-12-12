@@ -17,6 +17,7 @@ Order rule: work that tests the brief's riskiest assumption and kill criteria co
 | 7 | **Windows run-through:** run every script on Windows, document Task Scheduler in `docs/setup.md` | Second assumption (feasibility) | Feature | two-way | Not started |
 | 8 | **One writer at a time:** a lock so two machines running the scheduled jobs on one synced vault can't both write | Journey 5; invariant I1 | Feature | one-way | Not started |
 | 9 | **A global instruction layer.** Describe the three layers (global file → vault `AGENTS.md` → repo `AGENTS.md`) in `docs/design.md`, ship a starter `AI/global.md`, and have `init.py` offer (never force) to link it as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` and allow reading the vault from any folder. The vault's instruction-files rule must name the current repo's files | Journey 2 and 6: the agent knows the owner from any folder | Feature | one-way (writes to the user's own tool settings) | Not started |
+| 10 | **A tidy vault root.** Move the generated `index.md`, `log.md` and `log_archive.md`, and the Where Things Go map, into `AI/System/`; set Obsidian's attachment folder in the starter vault. Existing vaults need a one-time move (`init.py` or a migration note) | Journey 2: agents find the health line and index in one known place | Feature | one-way (file paths agents and users rely on, design §2 and §4) | Not started |
 
 **Later or maybe:** rename the `okf_*` scripts (one-way: everyone's cron lines change); optional tools for bulk wiki moves and import cleanup.
 
