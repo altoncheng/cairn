@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The same scan as the pre-commit hook, so a skipped hook is still caught.
+      # Personal terms come from the PRIVACY_TERMS secret (never from the repo).
+      - run: python3 scripts/privacy_scan.py --all
+        env:
+          PRIVACY_TERMS: ${{ secrets.PRIVACY_TERMS }}

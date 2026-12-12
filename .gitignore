@@ -1,0 +1,32 @@
+# Default deny: nothing is published unless it is listed below on purpose.
+# A new personal file stays private until someone deliberately allows it.
+*
+!*/
+
+# Repo plumbing
+!.gitignore
+!.githooks/pre-commit
+!.github/workflows/*.yml
+!scripts/privacy_scan.py
+
+# Docs and code (added one at a time as they're generalized)
+!README.md
+!LICENSE
+!docs/*.md
+!cairn/*.py
+!tests/*.py
+!templates/**
+!example-vault/**
+
+# Config ships only as an example; the real one is personal
+!*.example.*
+
+# Never, even inside allowed folders
+.privacy-terms
+okf.config.json
+.env
+.env.*
+!.env.example
+*.db
+__pycache__/
+.DS_Store
