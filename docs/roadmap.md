@@ -8,7 +8,7 @@ Where Cairn is headed, in milestones. Each milestone has a test for when it's do
 
 Show that the system beats an agent with the same notes and its own built-in memory, by enough to be worth the setup. This tests the brief's riskiest assumption, so it comes before any new feature.
 
-- Repeat the evaluation (three runs per task in each condition) and publish `docs/evaluation.md`, saying plainly where the system didn't help. (queue 1)
+- Repeat the evaluation (three runs per task in each condition) and publish `docs/evaluation.md`, saying plainly where the system didn't help. Judge value per token, not tokens alone: cost per correct answer, accuracy against tokens, and reruns with one piece removed at a time, so the context budget knows which instructions earn their tokens. (queue 1)
 - A CI job that sets up a fresh vault and runs every script on it. (queue 2)
 - Pin CI actions to exact versions. (queue 3)
 
