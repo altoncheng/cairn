@@ -67,6 +67,7 @@ Everything about your vault lives in `okf.config.json`: folder paths, the board'
 ## Read more
 
 - [docs/brief.md](docs/brief.md): who Cairn is for, the user journeys, and what would prove it wrong
+- [docs/roadmap.md](docs/roadmap.md): where Cairn is headed, milestone by milestone
 - [docs/method.md](docs/method.md): the working method, capture → sort → distill → act
 - [docs/design.md](docs/design.md): how the pieces fit, and why
 - [docs/incidents.md](docs/incidents.md): what went wrong while building it, and the rule each failure left behind

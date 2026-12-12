@@ -1,23 +1,41 @@
 # Specs
 
-What's being built next, in order. Each item is sized with the playbook (see `AGENTS.md`), names the journey or assumption it serves from `docs/brief.md`, and says whether it crosses a one-way door. A Feature gets a spec file here (`specs/<slug>.md`, from `_TEMPLATE.md`) before any code; a Change goes straight to a failing test.
+What's being built next. Items are grouped by the milestones in [`docs/roadmap.md`](../docs/roadmap.md) and numbered for reference, not order. Each item is sized with the playbook (see `AGENTS.md`), names the journey or assumption it serves from `docs/brief.md`, and says whether it crosses a one-way door. A Feature gets a spec file here (`specs/<slug>.md`, from `_TEMPLATE.md`) before any code; a Change goes straight to a failing test.
 
-Order rule: work that tests the brief's riskiest assumption and kill criteria comes before new features. There's no point polishing something the evaluation might say to cut.
+Order rule: finish a milestone before starting the next. Milestone 1 tests the brief's riskiest assumption, so it comes before any new feature: there's no point polishing something the evaluation might say to cut.
 
 ## Queue
+
+### Milestone 1: Proven
 
 | # | Item | Serves | Size | Door | Status |
 |---|---|---|---|---|---|
 | 1 | **Evaluation, repeated and published.** Three runs per task in each condition (full system, built-in memory only, notes only), and a public `docs/evaluation.md` that says plainly where the system didn't help | Riskiest assumption (value) | Feature | two-way, but it's the claim the README makes | Not started |
 | 2 | **Fresh-setup check.** A CI job that runs `init.py` on an empty vault, then the guard's `--init`, the indexer, the filer and the scorecard, and checks `now.md`; plus a timed run-through of `docs/setup.md` by someone new | Second assumption (feasibility), the 30-minute kill criterion | Feature | two-way | Not started |
 | 3 | **Pin CI actions** to commit SHAs, with Dependabot to update them | Privacy and safety (I13) | Change | two-way | Not started |
+
+### Milestone 2: Used every day
+
+| # | Item | Serves | Size | Door | Status |
+|---|---|---|---|---|---|
 | 4 | **The owner's vault runs from this repo** instead of its own copies of the scripts, so Cairn is what's actually used every day | Every journey; keeps Cairn honest | Feature | one-way (the scripts edit real notes) | Not started |
+| 9 | **A global instruction layer.** Describe the three layers (global file → vault `AGENTS.md` → repo `AGENTS.md`) in `docs/design.md`, ship a starter `AI/global.md`, and have `init.py` offer (never force) to link it as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` and allow reading the vault from any folder. The vault's instruction-files rule must name the current repo's files | Journey 2 and 6: the agent knows the owner from any folder | Feature | one-way (writes to the user's own tool settings) | Not started |
+| 10 | **A tidy vault root.** Move the generated `index.md`, `log.md` and `log_archive.md`, and the Where Things Go map, into `AI/System/`; set Obsidian's attachment folder in the starter vault. Existing vaults need a one-time move (`init.py` or a migration note) | Journey 2: agents find the health line and index in one known place | Feature | one-way (file paths agents and users rely on, design §2 and §4) | Not started |
+
+### Milestone 3: Public 0.1
+
+| # | Item | Serves | Size | Door | Status |
+|---|---|---|---|---|---|
+| 11 | **Publish 0.1.** The owner pushes the repo to GitHub, sets the `PRIVACY_TERMS` secret, and the README gains the evaluation summary | every journey becomes available to others | Change | one-way (public) | Not started |
+
+### Milestone 4: A better daily loop
+
+| # | Item | Serves | Size | Door | Status |
+|---|---|---|---|---|---|
 | 5 | **Inbox sections and a duplicate check** for filing: wiki pages can have an `## Inbox` heading the filer prefers, and it warns when a thought is already in the target page | Journey 1, capture without deciding | Feature | one-way (writes notes; new text format in §4.4) | Not started |
 | 6 | **Calendar as a scorecard source,** for goals like exercise that live on a calendar | Journey 3, the week in numbers | Feature | one-way (new config source) | Not started |
 | 7 | **Windows run-through:** run every script on Windows, document Task Scheduler in `docs/setup.md` | Second assumption (feasibility) | Feature | two-way | Not started |
 | 8 | **One writer at a time:** a lock so two machines running the scheduled jobs on one synced vault can't both write | Journey 5; invariant I1 | Feature | one-way | Not started |
-| 9 | **A global instruction layer.** Describe the three layers (global file → vault `AGENTS.md` → repo `AGENTS.md`) in `docs/design.md`, ship a starter `AI/global.md`, and have `init.py` offer (never force) to link it as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` and allow reading the vault from any folder. The vault's instruction-files rule must name the current repo's files | Journey 2 and 6: the agent knows the owner from any folder | Feature | one-way (writes to the user's own tool settings) | Not started |
-| 10 | **A tidy vault root.** Move the generated `index.md`, `log.md` and `log_archive.md`, and the Where Things Go map, into `AI/System/`; set Obsidian's attachment folder in the starter vault. Existing vaults need a one-time move (`init.py` or a migration note) | Journey 2: agents find the health line and index in one known place | Feature | one-way (file paths agents and users rely on, design §2 and §4) | Not started |
 
 **Later or maybe:** rename the `okf_*` scripts (one-way: everyone's cron lines change); optional tools for bulk wiki moves and import cleanup.
 

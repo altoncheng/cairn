@@ -2,7 +2,7 @@
 
 How Cairn is built: how the pieces fit, the formats they share, and the rules they never break. Write a feature spec (`specs/_TEMPLATE.md` in a project, or a section here) against this doc: name the capability it serves, the contracts it reads or writes, and the invariants it must keep. If a spec needs to break an invariant, change this doc first.
 
-Who it's for and the user journeys every spec serves are in the [product brief](brief.md). The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
+Who it's for and the user journeys every spec serves are in the [product brief](brief.md); where it's headed is in the [roadmap](roadmap.md). The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
 
 ## 1. Purpose and scope
 
@@ -252,6 +252,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 
 ## 9. Open questions and known limits
 
+- **Direction:** milestones and the questions that set direction are in the [roadmap](roadmap.md).
 - **Evaluation:** first run was one pass per task (full system 9/13, built-in memory 7, notes only 5); three runs per task and a public write-up (`docs/evaluation.md`) are still to do.
 - **Inbox sections and duplicate check** in wiki pages: proposed, not built.
 - **More scorecard sources** (a calendar, for exercise goals): not built.

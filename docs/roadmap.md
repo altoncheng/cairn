@@ -1,0 +1,58 @@
+# Roadmap
+
+Where Cairn is headed, in milestones. Each milestone has a test for when it's done; the work items are rows in [`specs/README.md`](../specs/README.md), sized with the playbook. The [brief](brief.md) says who it's for and what would prove it wrong; the [design](design.md) says how it's built.
+
+**Direction:** first prove Cairn helps, then make it what the owner actually runs every day, then let other people set it up, then improve the daily loop. Each milestone can change the next: if the evaluation says a part doesn't help, it gets cut before anything is built on it.
+
+## Milestone 1: Proven
+
+Show that the system beats an agent with the same notes and its own built-in memory, by enough to be worth the setup. This tests the brief's riskiest assumption, so it comes before any new feature.
+
+- Repeat the evaluation (three runs per task in each condition) and publish `docs/evaluation.md`, saying plainly where the system didn't help. (queue 1)
+- A CI job that sets up a fresh vault and runs every script on it. (queue 2)
+- Pin CI actions to exact versions. (queue 3)
+
+**Done when:** the repeated evaluation shows a clear gain over built-in memory, or Cairn is cut down to the parts that did help, as the brief's kill criteria say.
+
+## Milestone 2: Used every day
+
+Cairn is what the owner's own vault actually runs, so every daily use tests it.
+
+- The owner's vault runs Cairn's scripts instead of its own copies. (queue 4)
+- A global instruction layer: one rules file every agent session loads, wherever it starts. (queue 9)
+- A tidy vault root: generated files and the filing map in `AI/System/`. (queue 10)
+
+**Done when:** the owner's vault has run only Cairn code for two weeks, with no lost notes and no fixes made outside the repo.
+
+## Milestone 3: Public 0.1
+
+Other people can set it up without help.
+
+- Push the repo to GitHub, with the privacy scan's terms set as a secret.
+- The evaluation summary in the README.
+- A timed run-through of `docs/setup.md` by someone new. (queue 2)
+
+**Done when:** someone new reaches a working board, index and `now.md` in about 30 minutes. If they can't, setup gets fixed before anything else is added.
+
+## Milestone 4: A better daily loop
+
+Improvements to the journeys people use most, each specced before it's built.
+
+- Inbox sections and a duplicate check for filing thoughts. (queue 5, journey 1)
+- A calendar as a scorecard source. (queue 6, journey 3)
+- Windows support, run and documented. (queue 7)
+- One writer at a time on a synced vault. (queue 8, journey 5)
+
+**Done when:** each item's spec is verified.
+
+## Later or maybe
+
+- Rename the `okf_*` scripts (everyone's scheduled jobs would change).
+- Optional tools for bulk wiki moves and cleaning up imported notes.
+- A growth game stays outside Cairn unless the brief changes.
+
+## Open questions that set direction
+
+- **AI descriptions in the public version:** ship them (they need a Claude subscription and `claude setup-token`), or keep the public version mechanical and make AI optional? Decide after Milestone 1 shows how much they matter.
+- **Which parts survive the evaluation:** the edit checker and the index are the likeliest to show value on their own; the memory tiers and the scorecard need the evaluation to justify them.
+- **How much setup is too much:** the Obsidian plugin, scheduled jobs and the Claude Code hook are three separate steps. Milestone 3's run-through decides whether any of them should go.
