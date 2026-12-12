@@ -8,11 +8,17 @@ Canonical rules for every AI agent working in this repo. `CLAUDE.md` and `GEMINI
 - **Stack:** <language, framework, key deps>
 - **Vault note:** `Wiki/1-Projects/<PROJECT NAME>/` in the Obsidian Second Brain holds the why/status. This repo holds the what/how. Keep status updates in the vault note, keep specs and code here.
 
-## Workflow: spec → tests → implement
+## Workflow: size the work, then spec → tests → implement
 
-1. Every feature starts as a spec in `specs/` (copy `specs/_TEMPLATE.md`). No spec, no feature.
+- **The story:** `docs/brief.md` holds the problem, the goal, the user journeys, the riskiest assumption and the kill criteria. Read it before writing a spec.
+- **Size each request, lightest first.** A question or small change (a fix, a tweak) needs no spec: write a failing test, then fix it. A **feature** needs a spec. A feature is anything that crosses a one-way door (data formats, deleting or rewriting user data, security, anything others depend on) or that spans more than one session. If you think a request needs a spec and none was asked for, say so in one line and wait.
+- **Doors:** two-way doors (layout, wording, internal heuristics) iterate in code; one-way doors get a spec first and tests as the gate.
+
+1. A feature starts as a spec in `specs/` (copy `specs/_TEMPLATE.md`): the journey it serves, its door, and acceptance criteria as `WHEN … THE SYSTEM SHALL …`.
 2. Acceptance criteria in the spec become failing tests in `tests/` BEFORE implementation. Tests are the contract — when writing them, do not peek at any existing implementation to derive expectations.
 3. Implement until tests pass. Definition of done: tests + lint + typecheck green in CI, spec checklist ticked, human has read the diff.
+4. **Spec sync:** a change that alters a format, a decision or an invariant updates its spec (and `docs/design.md` if there is one) in the same commit.
+5. The builder doesn't grade its own work: review in a fresh context, and for one-way doors with a second model if one is available.
 
 ## Prototype vs production boundary (hard rule)
 

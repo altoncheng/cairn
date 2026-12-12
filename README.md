@@ -12,7 +12,7 @@ Cairn is a set of plain notes, a few Python scripts and one rules file that turn
 | **2. The AI can navigate it** | `okf_daemon.py` keeps a full-text index (SQLite FTS5) and a master `index.md`, and writes `now.md`: what's active right now, in about 400 tokens |
 | **3. Instructions that stay current** | One `AGENTS.md` every agent reads first, memory in tiers by how fast it changes, with stale sections flagged on every run, and an edit checker that stops an agent when it damages a note |
 | **4. Tasks, goals and check-ins** | A Bases kanban board, a goals note with numeric targets, and a weekly card that rebuilds its own scorecard from what you already do (journal entries, habit cards, commits, releases). Monthly and quarterly check-in cards too |
-| **5. Projects built from specs** | A project template (spec → failing tests → code) and a script that scaffolds a repo and gives it one pointer note in the vault |
+| **5. Projects built from specs** | A playbook that scales with the work (questions and small fixes skip it; big or hard-to-undo builds get a brief, a prototype, specs, tests and a keep-or-kill check), a project template, and a script that scaffolds a repo with one pointer note in the vault |
 
 The loop: capture anything on the board from your phone → the scripts propose homes for thoughts → the wiki gets distilled → goals and traits show up on the weekly card → projects get specs → the agent reads it all through the index and `now.md`.
 
@@ -63,6 +63,7 @@ Everything about your vault lives in `okf.config.json`: folder paths, the board'
 
 ## Read more
 
+- [docs/product.md](docs/product.md): who Cairn is for, the user journeys, and what would prove it wrong
 - [docs/method.md](docs/method.md): the working method, capture → sort → distill → act
 - [docs/design.md](docs/design.md): how the pieces fit, and why
 - [docs/incidents.md](docs/incidents.md): what went wrong while building it, and the rule each failure left behind

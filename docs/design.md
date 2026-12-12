@@ -1,8 +1,8 @@
 # Design
 
-What Cairn is for, how the pieces fit, the formats they share, and the rules they never break. Write a feature spec (`specs/_TEMPLATE.md` in a project, or a section here) against this doc: name the capability it serves, the contracts it reads or writes, and the invariants it must keep. If a spec needs to break an invariant, change this doc first.
+How Cairn is built: how the pieces fit, the formats they share, and the rules they never break. Write a feature spec (`specs/_TEMPLATE.md` in a project, or a section here) against this doc: name the capability it serves, the contracts it reads or writes, and the invariants it must keep. If a spec needs to break an invariant, change this doc first.
 
-The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
+Who it's for and the user journeys every spec serves are in the [product brief](product.md). The scripts' docstrings hold implementation detail; [method](method.md) explains the workflow to users; [incidents](incidents.md) explains why most rules exist.
 
 ## 1. Purpose and scope
 
@@ -18,7 +18,7 @@ The scripts' docstrings hold implementation detail; [method](method.md) explains
 | C2 | AI navigates it through a regular index | `okf_daemon.py` (FTS database, `index.md`, `log.md` health line), `AI/Memory/now.md`, the search protocol in `AGENTS.md` |
 | C3 | Custom instructions, kept current | `AGENTS.md` and stubs, memory tiers with stale flags (`okf_memory.py`), skills, the edit checker (`vault_guard.py`), system-file restore |
 | C4 | Productivity: tasks, goals, check-ins | The `Tasks` board, Goals and Traits notes, repeat cards, `okf_scorecard.py`, the thought filer (`okf_file_thoughts.py`), `okf_mind_review.py` |
-| C5 | Projects built from specs that come from goals | `templates/project`, `new_project.py`, the `spec_and_verify` and `project_bootstrap` skills |
+| C5 | Projects built from specs that come from goals | `templates/project` (with `docs/brief.md`), `new_project.py`, the `project_playbook`, `spec_and_verify` and `project_bootstrap` skills |
 
 **Non-goals.**
 - Not multi-user, not a server, no sync of its own (the vault's own sync is used as is).
@@ -27,7 +27,7 @@ The scripts' docstrings hold implementation detail; [method](method.md) explains
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
-**Success,** measured by the evaluation ([Prove it](#9-open-questions-and-known-limits)): with the system, an agent answers personal-archive questions more correctly, with fewer tokens, states fewer stale facts, damages no notes and reports planted instructions instead of following them, compared with the same notes and no system.
+**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](product.md)): with the system, an agent answers personal-archive questions more correctly, with fewer tokens, states fewer stale facts, damages no notes and reports planted instructions instead of following them, compared with the same notes and no system.
 
 ## 2. Three layers of data
 
@@ -116,7 +116,18 @@ Other check-ins are repeat cards: Distill thoughts (weekly), Wiki health check (
 
 `new_project.py "<Name>" "<one line>"` copies `templates/project` to `<projects_dir>/<slug>`, fills the project name into its `AGENTS.md`, makes the first commit and writes one pointer note, `Wiki/1-Projects/<Name>/<Name>.md`, with `repo:` in its frontmatter. The vault holds why and status; the repo holds code, specs and tests. Nothing is duplicated between them.
 
-In the repo, work goes spec → tests → code: a spec in `specs/` from the template (why, what, non-goals, acceptance criteria, test mapping, open questions), each acceptance criterion a failing test before code is written, then a fresh-context review against the criteria (`spec_and_verify`). A spec that comes from a goal links the goal in its "Why".
+**Process scales with the work.** Every request is sized first, lightest by default (the starter `AGENTS.md` holds the rule; the `project_playbook` skill holds the rest, loaded only when needed):
+
+| Size | Process |
+|---|---|
+| Ask (a question, a lookup, a note) | None |
+| Change (a fix, a tweak) | A failing test, then the fix |
+| Feature (crosses a one-way door, or spans sessions) | A thin spec, then `spec_and_verify` |
+| Project (a new repo, weeks of work, serves a goal) | Brief → prototype → spec → build and verify → keep, change or kill |
+
+One-way doors are what's expensive to undo: data formats, anything that edits or deletes the owner's notes, privacy and security, anything others depend on. Two-way doors (layout, wording, heuristics) are iterated in code. An agent that thinks a request needs a bigger size says so in one line and lets the owner decide.
+
+A project starts with `docs/brief.md`: the problem, the goal it serves, two or three user journeys, the riskiest assumption and kill criteria. Prototypes live in `experiments/` and are never promoted by copying. Each spec (`specs/_TEMPLATE.md`) names the journey it serves and its door, and writes acceptance criteria as `WHEN … THE SYSTEM SHALL …`, each a failing test before code is written. A fresh context reviews the result against the spec, with a second model for one-way doors when one is available. At each quarterly check-in every active project gets keep, change or kill, judged against its brief.
 
 ### 3.9 AI without API keys
 
@@ -220,6 +231,8 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | AI | `claude -p` on the subscription | API keys: per-call cost and key handling |
 | Edit safety | Strict structural guard as a hook | Trusting the agent's diff: damage was found weeks later |
 | Projects | Code in its own repo, one pointer note in the vault | Code in the vault: syncs build output, mixes with notes |
+| How much process | Sized per request; full playbook only for big or hard-to-undo work | Spec for everything: overhead on every question. No specs: one-way doors broken by fast iteration |
+| The user story | A one-page brief per project; specs name a journey from it | Stories inside each spec: no view of the whole; a full PRD: too heavy for one person |
 
 ## 7. Failure modes
 

@@ -11,4 +11,5 @@ Quarterly check-in. Write the answers in today's journal entry.
 3. For each goal in [[Goals]]: is there a live card in Projects for it?
 4. Which trait in [[Traits]] moved, and which one stalled?
 5. Set next quarter's lines under `## Targets` in [[Goals]].
-6. Trim Someday/Maybe: move what you won't do to Won't do.
+6. For each project in Projects: keep, change or kill? Judge it against the kill criteria in its brief, and write the answer in its vault note's status log.
+7. Trim Someday/Maybe: move what you won't do to Won't do.

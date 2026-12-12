@@ -9,6 +9,7 @@ does not exist), so nothing touches the real vault, the real index, or Claude.
 import datetime
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -189,6 +190,28 @@ class Init(unittest.TestCase):
                     d["growth"]["traits"], d["memory_dir"] + "/working_memory.md"):
             self.assertTrue(os.path.exists(os.path.join(self.init.TEMPLATE, rel)), rel)
 
+    def test_every_starter_skill_is_registered_and_every_registered_skill_exists(self):
+        skills = os.path.join(self.init.TEMPLATE, "AI", "Skills")
+        files = {f[:-3] for f in os.listdir(skills)
+                 if f.endswith(".md") and not f.startswith("_") and f != "skill_registry.md"}
+        with open(os.path.join(skills, "skill_registry.md"), encoding="utf-8") as fh:
+            registered = set(re.findall(r"^\| `([a-z_]+)` \|", fh.read(), re.M))
+        self.assertEqual(files, registered)
+        with open(os.path.join(self.init.TEMPLATE, "AGENTS.md"), encoding="utf-8") as fh:
+            named = set(re.findall(r"skill `([a-z_]+)`", fh.read()))
+        self.assertTrue(named and named <= files, named - files)
+
+    def test_project_template_has_brief_and_sized_spec(self):
+        project = os.path.join(os.path.dirname(self.init.TEMPLATE), "project")
+        with open(os.path.join(project, "docs", "brief.md"), encoding="utf-8") as fh:
+            brief = fh.read()
+        for heading in ("## Problem", "## Goal", "## Journeys", "## Riskiest assumption", "## Kill criteria"):
+            self.assertIn(heading, brief)
+        with open(os.path.join(project, "specs", "_TEMPLATE.md"), encoding="utf-8") as fh:
+            spec = fh.read()
+        for part in ("**Serves:**", "**Door:**", "WHEN <", "THE SYSTEM SHALL"):
+            self.assertIn(part, spec)
+
 
 class SystemFiles(Sandbox):
     def test_daemon_restores_missing_system_files_and_keeps_existing_ones(self):
@@ -208,8 +231,11 @@ class NewProject(Sandbox):
         repo, note = new_project.new_project("Tide Game", "a game: about tides", projects_dir=code,
                                              vault=self.vault, today=datetime.date(2027, 2, 1), git=False)
         self.assertEqual(repo, os.path.join(code, "tide-game"))
-        with open(os.path.join(repo, "AGENTS.md")) as fh:
-            self.assertNotIn("<PROJECT NAME>", fh.read())
+        for named in ("AGENTS.md", "docs/brief.md"):
+            with open(os.path.join(repo, named)) as fh:
+                text = fh.read()
+            self.assertNotIn("<PROJECT NAME>", text)
+            self.assertIn("Tide Game", text)
         self.assertTrue(os.path.isdir(os.path.join(repo, "specs")))
         text = self.read("Wiki/1-Projects/Tide Game/Tide Game.md")
         self.assertTrue(extract_frontmatter(text)[0])

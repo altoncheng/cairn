@@ -11,6 +11,7 @@ Load the one skill that matches the task. Each skill is a Markdown file in this 
 
 | Skill | Use when |
 |---|---|
+| `project_playbook` | Work sized Feature or Project: a new project, a goal-driven build, a one-way door. Brief, prototype, spec, verify, keep or kill |
 | `spec_and_verify` | Anything with real stakes: agree acceptance criteria first, then check the result in a fresh context |
 | `organize_next_action_notes` | Thoughts (not tasks) piled up in the inbox and need filing |
 | `project_bootstrap` | Starting a new coding project, or where its specs, tests and code live |
