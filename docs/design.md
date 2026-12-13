@@ -69,6 +69,16 @@ Memory is split by how fast it changes:
 
 Working memory keeps each fact in one section. Each section declares when it was verified, how often to review it and which notes it came from; the indexer flags it stale when a source changed after that date, a source is missing, or the review period has passed. Agents refresh only stale sections their task touches, update facts in place, and keep one `was:` line when an old value still explains something.
 
+**Who writes what.** Instruction files change only with the owner's agreement; scripts write data, never instructions (I14):
+
+| Files | Owner | Agents | Scripts |
+|---|---|---|---|
+| `AGENTS.md`, `AI/global.md`, skills, `profile_light.md` | edits | propose; edit once the owner agrees | never |
+| `working_memory.md` | edits | write through, refresh stale sections | never (stale flags go in `now.md`) |
+| `now.md`, `index.md`, `log.md`, `wiki_health.md`, the context budget's measured section | never by hand | read as data | write |
+| Wiki notes | writes | edit on request, checked by the guard (I1) | file approved text (I3) |
+| Cards | writes | never rewrite (I2) | move, label, archive |
+
 Skills are Markdown files in `AI/Skills/`, listed in `skill_registry.md`, loaded one at a time. Native wrappers (for Claude Code, `~/.claude/skills/<name>/SKILL.md`) point at the vault file; only the vault file is edited.
 
 ### 3.4 The edit checker (`vault_guard.py`), C3
@@ -213,6 +223,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing.
 12. **I12, portable.** Standard library on Python 3.7+ (PyYAML only in the indexer); paths joined per OS; vault-relative paths stay under 175 characters.
 13. **I13, nothing personal in the repo.** Every commit passes the privacy scan (pre-commit and CI).
+14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own.
 
 ## 6. Decisions
 

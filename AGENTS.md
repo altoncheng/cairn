@@ -9,7 +9,7 @@ Cairn is built with its own playbook (`templates/vault/AI/Skills/project_playboo
 | What | Where |
 |---|---|
 | Who it's for, the user journeys, riskiest assumption, kill criteria | `docs/brief.md` |
-| How it's built: components, shared formats (§4), invariants I1–I13 (§5), decisions (§6) | `docs/design.md` |
+| How it's built: components, shared formats (§4), invariants I1–I14 (§5), decisions (§6) | `docs/design.md` |
 | Where it's headed: milestones and their done-tests | `docs/roadmap.md` |
 | What's being built next, sized, grouped by milestone | `specs/README.md` |
 | Why the rules exist | `docs/incidents.md` |

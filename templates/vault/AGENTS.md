@@ -67,4 +67,5 @@ Before starting, size the request, and default to the lightest size:
 - **Never AI-rewrite card notes.** Scripts move them; the filing flow is the one exception.
 - **Never read or send anywhere** `AI/Scripts/.env`, `credentials.json`, `token.json`.
 - **The vault guard** (`vault_guard.py`, run as a hook after every edit) stops you when an edit changed text it shouldn't have. Look at what it reports before editing further; accept an intended change with `vault_guard.py --accept "<path>"`.
+- **Instruction files** (this file, `AI/global.md`, skills, `profile_light.md`): propose the change and make it only once the owner agrees. Working memory is the exception: write facts through.
 - **New skills** in `AI/Skills/` get a line in `skill_registry.md`.
