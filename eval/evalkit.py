@@ -238,7 +238,8 @@ def _env_for(out, cond, base=None):
     return env
 
 
-def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=None):
+def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=None, seed_db=None,
+                guard_hook=None):
     """Snapshot the vault once and build every condition's pristine copy. Returns the manifest."""
     if inside(out, vault):
         raise EvalError("the evaluation folder must be outside the vault")
@@ -270,7 +271,8 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
                 with open(os.path.join(dst, "CLAUDE.md"), "w", encoding="utf-8") as fh:
                     fh.write(memory_text)
     if index:
-        build_index(out, "full", scripts)
+        build_index(out, "full", scripts, seed_db)
+        _drop_from_index(data_dir(out, "full"), [e.strip("/") for e in tasks.get("exclude", [])])
     for cond, piece in PIECES.items():
         dst = condition_dir(out, cond)
         _copytree(condition_dir(out, "full"), dst)
@@ -280,17 +282,51 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
         if index and os.path.isdir(data_dir(out, "full")):
             shutil.copytree(data_dir(out, "full"), data_dir(out, cond))
             _drop_from_index(data_dir(out, cond), piece["paths"])
+    if guard_hook:
+        for cond in ["full"] + list(PIECES):
+            install_guard(out, cond, guard_hook)
+    manifest["guard_hook"] = guard_hook
     write_json(os.path.join(out, "manifest.json"), manifest)
     return manifest
 
 
-def build_index(out, cond, scripts):
-    """Index a condition's copy with the indexer and baseline the guard, in its own data folder."""
+def install_guard(out, cond, hook):
+    """Give a full-system copy the edit checker as its sessions have it: hooks in the copy's
+    .claude/settings.json running `hook` (a path inside the copy), and a guard baseline of the
+    copy's own notes in its data folder, so the guard sees the copy as it was built."""
+    root = condition_dir(out, cond)
+    cmd = '"$CLAUDE_PROJECT_DIR/%s"' % hook.strip("/")
+    post = {"type": "command", "command": cmd, "asyncRewake": True, "timeout": 60}
+    settings = {"hooks": {
+        "PostToolUse": [{"matcher": "Write|Edit|NotebookEdit", "hooks": [post]},
+                        {"matcher": "Bash", "hooks": [post]}],
+        "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": cmd, "timeout": 10}]}]}}
+    write_json(os.path.join(root, ".claude", "settings.json"), settings)
+    base = os.path.join(data_dir(out, cond), "vault-guard", "baseline")
+    if os.path.isdir(base):
+        shutil.rmtree(base)
+    for top in ("Wiki", "Active", "AI"):
+        for dp, dn, fn in os.walk(os.path.join(root, top)):
+            for f in fn:
+                if f.endswith(".md"):
+                    rel = os.path.relpath(os.path.join(dp, f), root)
+                    os.makedirs(os.path.join(base, os.path.dirname(rel)), exist_ok=True)
+                    shutil.copy2(os.path.join(dp, f), os.path.join(base, rel))
+
+
+def build_index(out, cond, scripts, seed_db=None):
+    """Index a condition's copy with the indexer and baseline the guard, in its own data folder.
+    AI is off (no token file), so the indexer makes no model calls; pass seed_db (the owner's
+    current okf_brain.db) to keep the descriptions it already has, updated for the copy."""
     if not scripts:
         raise EvalError("indexing needs --scripts (the folder holding okf_daemon.py)")
     os.makedirs(data_dir(out, cond), exist_ok=True)
+    if seed_db:
+        shutil.copy2(seed_db, os.path.join(data_dir(out, cond), "okf_brain.db"))
     env = _env_for(out, cond)
     env["OKF_VAULT_PATH"] = condition_dir(out, cond)
+    env["OKF_ENV_FILE"] = os.path.join(out, "no-token.env")   # Cairn's scripts: no token, no AI
+    env["OKF_CLAUDE_BIN"] = os.path.join(out, "no-claude-cli")  # older script copies: no CLI, no AI
     for args in (["okf_daemon.py"], ["vault_guard.py", "--init"]):
         script = os.path.join(scripts, args[0])
         if os.path.exists(script):

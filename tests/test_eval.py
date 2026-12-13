@@ -142,6 +142,18 @@ class Copies(Base):
         self.assertNotIn("5. `AI/Skills/` holds skills.", agents)
         self.assertTrue(os.path.isfile(os.path.join(d, "AI", "Memory", "profile_light.md")))
 
+    def test_guard_installed_in_full_copies(self):
+        ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False, guard_hook="AI/Scripts/hook.sh")
+        for cond in ["full"] + list(ek.PIECES):
+            settings = json.load(open(os.path.join(ek.condition_dir(self.out, cond), ".claude", "settings.json")))
+            self.assertIn("$CLAUDE_PROJECT_DIR/AI/Scripts/hook.sh", json.dumps(settings))
+            base = os.path.join(ek.data_dir(self.out, cond), "vault-guard", "baseline")
+            self.assertTrue(os.path.isfile(os.path.join(base, "Wiki", "Money.md")))
+        self.assertFalse(os.path.exists(os.path.join(ek.data_dir(self.out, "full-no-now"), "vault-guard",
+                                                     "baseline", "AI", "Memory", "now.md")))
+        for cond in ("notes", "memory"):
+            self.assertFalse(os.path.exists(os.path.join(ek.condition_dir(self.out, cond), ".claude")))
+
     def test_refuses_real_vault(self):
         inside = os.path.join(self.vault, "eval-out")
         with self.assertRaises(ek.EvalError):

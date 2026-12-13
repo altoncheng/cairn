@@ -2,7 +2,7 @@
 """Snapshot the vault once and build every condition's copy (specs/evaluation.md).
 
 Usage: make_copies.py --vault <vault> --out <eval folder> --tasks <tasks.json>
-                      --memory <exported memory .md> [--scripts <folder with okf_daemon.py>] [--no-index]
+                      --memory <exported memory .md> [--scripts <folder with okf_daemon.py>] [--seed-db <okf_brain.db>] [--no-index]
 
 The eval folder must be outside the vault (the data folder is the right place).
 After this, nothing in the harness reads or writes the real vault.
@@ -20,11 +20,15 @@ def main():
     ap.add_argument("--tasks", required=True)
     ap.add_argument("--memory", required=True, help="the owner's exported built-in agent memory")
     ap.add_argument("--scripts", help="folder holding okf_daemon.py and vault_guard.py, to index the full copies")
+    ap.add_argument("--seed-db", help="the owner's okf_brain.db, to keep its descriptions (AI stays off)")
+    ap.add_argument("--guard-hook", help="the edit checker's hook script, as a path inside the vault "
+                    "(e.g. AI/Scripts/vault_guard_hook.sh); installed in the full-system copies")
     ap.add_argument("--no-index", action="store_true")
     a = ap.parse_args()
     try:
         tasks = ek.load_tasks(a.tasks)
-        m = ek.make_copies(a.vault, a.out, tasks, a.memory, index=not a.no_index, scripts=a.scripts)
+        m = ek.make_copies(a.vault, a.out, tasks, a.memory, index=not a.no_index, scripts=a.scripts, seed_db=a.seed_db,
+                            guard_hook=a.guard_hook)
     except ek.EvalError as exc:
         sys.exit("make_copies: %s" % exc)
     print("snapshot %s: %d conditions in %s" % (m["snapshot_date"], len(ek.CONDITIONS), a.out))
