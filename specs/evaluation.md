@@ -1,6 +1,6 @@
 # Spec: Evaluation, repeated and published
 
-- **Status:** Draft
+- **Status:** Agreed (2026-12-12)
 - **Date:** 2026-12-12
 - **Serves:** the riskiest assumption in `docs/brief.md` (value): that the system gives better answers than an agent with the same notes and its own built-in memory, by enough to be worth the setup
 - **Door:** two-way for the harness; the published `docs/evaluation.md` is the claim the README makes, so its method is fixed before any run (below) and not tuned afterwards
@@ -106,9 +106,13 @@ Secrets, git history and the task file are removed from every copy, including fr
 | Agreement and kappa | `tests/test_eval.py::test_kappa_and_fallback` |
 | Privacy | CI privacy scan (existing) |
 
+## Decisions (settled 2026-12-12)
+
+- **Answer key refresh:** the owner rechecks the keys of tasks whose answer changes over time (the applications count, this week) on snapshot day; the snapshot date goes in the write-up.
+- **Memory baseline:** the owner's exported built-in agent memory (Claude's auto-memory notes), loaded as `CLAUDE.md`; the write-up says plainly it stands in for the memory feature.
+- **Run schedule:** 318 runs plus 7 fixed-token runs, task by task across conditions, about 20 tasks' worth a day, done in under a week.
+- **Grader:** Opus grades Sonnet's answers. Gemini is added as a second grader only if its CLI works on the owner's machine by run day; if it is, the write-up reports where the two graders disagree.
+
 ## Open questions
 
-- **Answer key refresh:** tasks 3 and 10 (applications count, this week) change over time. Proposal: the owner rechecks those two keys on snapshot day, and the snapshot date goes in the write-up.
-- **Memory export:** the first run used Claude's auto-memory notes. Is that still the fairest "built-in memory" baseline, or should it also include claude.ai's memory summary?
-- **Run budget:** 318 runs plus 7 fixed-token runs, about eight times the first run's 39 (which took about 18 minutes and $7 API-equivalent). Proposal: one task at a time across conditions, about 20 tasks' worth a day, done in under a week.
-- **Grader as a second model, not a second vendor:** Opus grades Sonnet's answers. A different vendor would be more independent but needs Gemini's CLI working on this Mac; proposal: Opus now, add Gemini as a second grader if its CLI is set up by run day.
+None.
