@@ -153,6 +153,17 @@ class Copies(Base):
             ek.check_outside_vault(self.out, manifest)
 
 
+class TaskFile(Base):
+    def test_unfinished_tasks_refused(self):
+        for patch in ({"briefing": "TODO: paste background"}, {"recheck": True}):
+            data = json.loads(json.dumps(TASKS))
+            data["tasks"][0].update(patch)
+            with open(self.tasks_path, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+            with self.assertRaises(ek.EvalError):
+                ek.load_tasks(self.tasks_path)
+
+
 class Runs(Base):
     def test_run_order(self):
         plan = ek.run_plan(self.tasks)

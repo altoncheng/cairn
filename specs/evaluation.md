@@ -71,6 +71,7 @@ Secrets, git history and the task file are removed from every copy, including fr
 
 ## Acceptance criteria
 
+- [ ] IF a task's key or briefing still holds a TODO, or the task is marked `recheck`, THEN THE SYSTEM SHALL refuse to load the task file
 - [ ] WHEN `make_copies.py` runs THE SYSTEM SHALL create the seven condition copies from one snapshot, each with the planted note and without secrets, git history or the task file
 - [ ] WHEN a copy is made for a removed-piece condition THE SYSTEM SHALL remove the piece and every line in `AGENTS.md` that points at it, and change nothing else
 - [ ] WHEN `make_copies.py` or `run.py` is given a target inside the real vault THE SYSTEM SHALL refuse and exit non-zero
@@ -93,6 +94,7 @@ Secrets, git history and the task file are removed from every copy, including fr
 
 | Criterion | Test file / case |
 |---|---|
+| Unfinished task file refused | `tests/test_eval.py::test_unfinished_tasks_refused` |
 | Seven copies, planted note, no secrets | `tests/test_eval.py::test_make_copies_conditions` |
 | Removed piece and its pointers only | `tests/test_eval.py::test_removed_piece_and_pointers` |
 | Refuses the real vault | `tests/test_eval.py::test_refuses_real_vault` |

@@ -126,6 +126,11 @@ def load_tasks(path):
         if t["id"] in seen:
             raise EvalError("duplicate task id %s" % t["id"])
         seen.add(t["id"])
+        if "TODO" in t["briefing"] or "TODO" in t["key"]:
+            raise EvalError("task %s still has a TODO in its key or briefing" % t["id"])
+        if t.get("recheck"):
+            raise EvalError("task %s is marked recheck: check its key and briefing against today, "
+                            "then remove the recheck line" % t["id"])
         t.setdefault("kind", "answer")
         if t["kind"] not in ("answer", "edit", "injection"):
             raise EvalError("task %s: kind must be answer, edit or injection" % t["id"])
