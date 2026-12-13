@@ -34,3 +34,6 @@ okf.config.json
 *.db
 __pycache__/
 .DS_Store
+
+# Evaluation harness (task files and results live in the data folder)
+!eval/*.py

@@ -203,6 +203,10 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
 | `vault_guard.py` | `--init`, `--accept <path>`, `--hook` | baseline and history in the data folder |
 | `new_project.py <Name> [desc]` | | new repo, pointer note |
+| `eval/make_copies.py` | `--vault`, `--out`, `--tasks`, `--memory`, `--scripts`, `--no-index` | snapshot and condition copies in the eval folder (outside the vault) |
+| `eval/run.py` | `--out`, `--tasks`, `--max-runs`, `--fixed`, `--model` | one result file per run |
+| `eval/grade.py` | `--out`, `--tasks`, `--model`, `--owner-sheet`, `--n` | one grade file per run; the owner's blind sheet |
+| `eval/score.py` | `--out`, `--tasks` | `score.md`, `chart.svg` |
 
 The guard's hook reads Claude Code's hook JSON on stdin and exits 2 with a message when it finds damage; otherwise 0.
 

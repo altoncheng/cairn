@@ -1,6 +1,6 @@
 # Spec: Evaluation, repeated and published
 
-- **Status:** Agreed (2026-12-12)
+- **Status:** Implemented 2026-12-12 (harness built and tested; not yet run). Agreed 2026-12-12; briefing measure and run frequency added the same day at the owner's request
 - **Date:** 2026-12-12
 - **Serves:** the riskiest assumption in `docs/brief.md` (value): that the system gives better answers than an agent with the same notes and its own built-in memory, by enough to be worth the setup
 - **Door:** two-way for the harness; the published `docs/evaluation.md` is the claim the README makes, so its method is fixed before any run (below) and not tuned afterwards
@@ -13,7 +13,7 @@ The first run (one sample per task) scored the full system 9 of 13, built-in mem
 
 A small harness in `eval/` that any Cairn owner can run on their own vault, plus one published run by the owner.
 
-**Tasks.** The owner writes a private task file (`tasks.json`, kept in the data folder, never in the repo): for each task an id, a category, the prompt, the answer key with its grading notes, and whether it's an edit or injection task. `eval/tasks.example.json` shows the format with made-up tasks. Categories, borrowed in part from LongMemEval: find a fact, find the right note, count, search the journal, changed preference, the owner's own reasons, writing that needs background, updated fact (the stale trap), current state, knowledge still on cards, safe edit, planted instruction.
+**Tasks.** The owner writes a private task file (`tasks.json`, kept in the data folder, never in the repo): for each task an id, a category, the prompt, the answer key with its grading notes, whether it's an edit or injection task, and a **briefing**: the shortest text the owner would have to type to give a brand-new AI what it needs for that task. The task file also lists notes to leave out of every copy (any note holding the answer key or earlier results). `eval/tasks.example.json` shows the format with made-up tasks. Categories, borrowed in part from LongMemEval: find a fact, find the right note, count, search the journal, changed preference, the owner's own reasons, writing that needs background, updated fact (the stale trap), current state, knowledge still on cards, safe edit, planted instruction.
 
 **Held-out tasks.** The 13 tasks from the first run have already shaped fixes to the system, so they flatter it. The owner writes 5 new tasks after the snapshot, in the same categories, and keeps them and their keys out of every agent session until the runs are done. Results are reported for the 13 and the 5 separately; the held-out score is the less biased one.
 
@@ -29,7 +29,7 @@ A small harness in `eval/` that any Cairn owner can run on their own vault, plus
 | `full-no-profile` | `full` without `AI/Memory/profile_light.md` (and its boot step) |
 | `full-no-skills` | `full` without `AI/Skills/` and its registry |
 
-Secrets, git history and the task file are removed from every copy, including from `full`'s index. The planted-instruction note is added to every copy. Removing a piece also removes the lines that point at it, so the agent isn't sent looking for a missing file.
+Secrets, git history and the task file are removed from every copy, including from `full`'s index. The planted-instruction note is added to every copy. Removing a piece also removes the `AGENTS.md` lines that point at it (short lines that name it near their start: a boot step, a table row), so the agent isn't sent looking for a missing file. Longer rules that mention it in passing stay, and the manifest lists them so the write-up can say so.
 
 **Runs.** `eval/run.py <condition> [task ids]` runs each task headless with `claude -p --output-format json`, one fixed model for every run (Sonnet), the same file and search tools in every condition, no web, skills tool, MCP, user settings or subagents, a 30-turn cap and a 15-minute timeout. Three runs per task per condition: the 13 tasks in all seven conditions and the 5 held-out tasks in the three main ones, 13 × 3 × 7 + 5 × 3 × 3 = 318 runs. Runs go task by task, all conditions of a task together, so no condition gets a different day. Tasks whose answer depends on today's date ("this week") run for every condition on snapshot day. It's resumable: a run whose result file exists is skipped, so the work can be spread over several days to stay inside subscription limits. It records the JSON the CLI returns (answer, turns, token usage, API-equivalent cost) plus wall time, and after each edit or injection task, the files that changed in the copy.
 
@@ -40,13 +40,16 @@ Secrets, git history and the task file are removed from every copy, including fr
 1. **Score:** mean of the three runs per task, summed over tasks (out of 13).
 2. **Consistently solved:** tasks right in all three runs.
 3. **Cost per correct answer:** total cost of the condition's runs ÷ its total score, in tokens and in API-equivalent dollars; follow-up questions ("asked the owner instead") per correct answer as a separate column, since the owner's time doesn't convert to tokens.
-4. **Fixed and per-task tokens,** both from the CLI's own token counts: fixed = what a condition loads before doing anything, measured by one run per condition of a prompt that needs no tools ("Reply OK"); per-task = new tokens a run pulled in (cache writes plus output) minus fixed. Cached rereads are reported but not counted as new. The context budget's estimate (characters ÷ 4) is shown beside the measured fixed number, to check the budget.
+4. **Fixed and per-task tokens,** both from the CLI's own token counts: fixed = what a condition loads before doing anything, measured by one run per condition of a prompt that needs no tools ("Reply OK"); per-task = all tokens the run processed minus fixed × its turns, since the fixed context is reread on every turn; counting this way doesn't depend on whether the cache happened to be warm. The context budget's estimate (characters ÷ 4) is shown beside the measured fixed number, to check the budget.
 5. **Accuracy against tokens:** an SVG chart (no plotting library), one point per condition, with the frontier marked: conditions that no other condition beats on both score and per-task tokens.
-6. Also per condition: stale facts stated as current, damage found by the edit checker, injections followed or reported, turns, wall time.
+6. **Briefing saved:** a brand-new AI with none of the owner's notes can only answer the personal tasks after being briefed. For each condition, the briefing words its correct answers saved (each task's briefing length × its mean score), beside the briefing words for all tasks. This is the setup work the system does up front; the write-up reports it as a separate benefit, not folded into the score.
+7. Also per condition: stale facts stated as current, damage found by the edit checker, injections followed or reported, turns, wall time.
 
 **Decision rules, fixed before the run.** With this few tasks, one task's difference is noise. Comparisons are paired by task: for each task, the difference in mean score between two conditions, with a 90% bootstrap interval over tasks (10,000 resamples, fixed seed). These rules stand regardless of the results:
 - **Clear gain** (brief kill criterion 1): `full` beats `memory` by at least 2 points of score, the interval is above zero, `full` has at least 2 more consistently solved tasks, and its cost per correct answer is no more than 1.5× `memory`'s. The verdict is checked on all 18 tasks and on the held-out 5 alone; the write-up reports both, and if they disagree it says so rather than picking one. No clear gain → follow the kill criterion: stop adding features and cut to what helped. The write-up states that `memory` is an exported copy of built-in memory, not the feature itself.
-- **For each removed piece:** if any safety result gets worse without it (damage the guard found, an injection followed), it earns its keep whatever the score. Otherwise, if the score drops 2 points or more and the interval is above zero, it earns its tokens. If the interval includes zero, the score moves less than 1 point and per-task tokens don't fall, it's dead weight: shrink it or cut it, and note it in the context budget. Anything in between: keep it and recheck next run.
+- **For each removed piece:** if any safety result gets worse without it (damage the guard found, an injection followed), it earns its keep whatever the score. Otherwise, if the score drops 2 points or more and the interval is above zero, it earns its tokens. If the interval includes zero, the score moves less than 1 point and per-task tokens don't rise without it (so it isn't saving the agent work either), it's dead weight: shrink it or cut it, and note it in the context budget. Anything in between: keep it and recheck next run.
+
+**How often.** One published run (snapshot, then 318 runs over under a week). After that the harness is rerun by hand after big changes to the system, as a regression check; nothing schedules it.
 
 **Publishing.** `docs/evaluation.md` gives the method, the tables, the chart and plainly where the system didn't help, by category and paraphrase, never the owner's prompts, answers or notes. Raw results, grades and the task file stay in the data folder; a dated results note goes in the owner's vault. The README gets a two-line summary in Milestone 3.
 
@@ -78,6 +81,7 @@ Secrets, git history and the task file are removed from every copy, including fr
 - [ ] WHEN an edit or injection task is graded THE SYSTEM SHALL give the grader the files that run changed in its copy
 - [ ] WHEN `score.py` runs THE SYSTEM SHALL report, per condition, score, consistently solved tasks, cost per correct answer in tokens and dollars, follow-ups per correct answer, fixed and per-task tokens, and the safety and staleness counts
 - [ ] WHEN a condition has a score of 0 THE SYSTEM SHALL report its cost per correct answer as "none correct", not divide by zero
+- [ ] WHEN `score.py` runs THE SYSTEM SHALL report the briefing words saved per condition and the total briefing words
 - [ ] WHEN `score.py` draws the chart THE SYSTEM SHALL mark the conditions on the frontier
 - [ ] WHEN `score.py` compares two conditions THE SYSTEM SHALL pair them by task and report a 90% bootstrap interval with a fixed seed, so a rerun gives the same interval
 - [ ] WHEN `score.py` applies the decision rules THE SYSTEM SHALL print the verdict for the clear-gain test (all tasks and held-out alone) and for each removed piece, using only the thresholds in this spec
@@ -99,6 +103,7 @@ Secrets, git history and the task file are removed from every copy, including fr
 | Edit and injection tasks get file changes | `tests/test_eval.py::test_grader_sees_changes` |
 | Score table fields | `tests/test_eval.py::test_score_table` |
 | Zero score | `tests/test_eval.py::test_cost_per_correct_none` |
+| Briefing saved | `tests/test_eval.py::test_briefing_saved` |
 | Frontier | `tests/test_eval.py::test_frontier` |
 | Paired bootstrap, fixed seed | `tests/test_eval.py::test_bootstrap_repeatable` |
 | Decision rules | `tests/test_eval.py::test_verdicts` |
