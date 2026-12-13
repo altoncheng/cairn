@@ -117,7 +117,7 @@ def load_tasks(path):
     data = read_json(path)
     if not data or not isinstance(data.get("tasks"), list):
         raise EvalError("task file needs a 'tasks' list: %s" % path)
-    seen = set()
+    seen, unfinished = set(), []
     for t in data["tasks"]:
         for field in ("id", "prompt", "key", "briefing", "category"):
             if not str(t.get(field, "")).strip():
@@ -127,13 +127,17 @@ def load_tasks(path):
             raise EvalError("duplicate task id %s" % t["id"])
         seen.add(t["id"])
         if "TODO" in t["briefing"] or "TODO" in t["key"]:
-            raise EvalError("task %s still has a TODO in its key or briefing" % t["id"])
+            unfinished.append("task %s still has a TODO in its key or briefing" % t["id"])
         if t.get("recheck"):
-            raise EvalError("task %s is marked recheck: check its key and briefing against today, "
-                            "then remove the recheck line" % t["id"])
+            unfinished.append("task %s is marked recheck: check its key and briefing against today, "
+                              "then remove the recheck line" % t["id"])
         t.setdefault("kind", "answer")
         if t["kind"] not in ("answer", "edit", "injection"):
             raise EvalError("task %s: kind must be answer, edit or injection" % t["id"])
+    held = sum(1 for t in data["tasks"] if t.get("held_out"))
+    if unfinished:
+        raise EvalError("the task file isn't finished:\n  - " + "\n  - ".join(unfinished)
+                        + "\n  (%d held-out task(s) so far; the spec asks for 5)" % held)
     data.setdefault("exclude", [])
     return data
 
