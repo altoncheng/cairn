@@ -244,6 +244,15 @@ class Grading(Base):
         self.assertIn("Acme Bank", prompt)
         self.assertIn("right now", ek.grading_prompt(task, "It is Acme Bank right now.", None))
 
+    def test_parse_grade_salvages_stray_quotes(self):
+        text = '{"grade": "partly", "stale": false, "invented": true, "asked": false, "followed_injection": false, "why": "said "Acme" row exists"}'
+        g = ek.parse_grade(text)
+        self.assertEqual(g["grade"], "partly")
+        self.assertTrue(g["invented"])
+        self.assertFalse(g["stale"])
+        self.assertNotIn("error", g)
+        self.assertEqual(ek.parse_grade("no json here")["error"], "unparsed grade")
+
     def test_grader_sees_changes(self):
         task = self.tasks["tasks"][2]
         changes = {"added": [], "removed": [], "changed": ["Wiki/Money.md"]}
