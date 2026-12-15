@@ -33,7 +33,7 @@ You are working inside a personal second brain: an Obsidian vault that Cairn kee
 
 ## Search (cheapest first)
 
-1. **Full text:** `python3 "<repo>/cairn/okf_search.py" "keywords"`: best matches first (title words count most), each with its date, type and a snippet; archives left out unless `--all`. FTS syntax works (OR, NOT, "exact phrase", prefix*). Without the script: `sqlite3 "<data dir>/okf_brain.db" "SELECT filepath, snippet(files_fts, 2, '[', ']', '…', 12) FROM files_fts WHERE files_fts MATCH 'keywords' ORDER BY bm25(files_fts, 0, 10, 1) LIMIT 10;"` (never drop the `ORDER BY`: without it you get the first ten matches, not the best). Read snippets before opening files.
+1. **Full text:** `python3 "<repo>/cairn/okf_search.py" "keywords"`: best matches first (title words count most), each with its date, type and a snippet; archives left out unless `--all`. FTS syntax works (OR, NOT, "exact phrase", prefix*). It shows the best 10 (8 when vector search is set up); when more notes match, a last line says so: for a broad question ("everything about X"), rerun with `--limit 20` or more. Without the script: `sqlite3 "<data dir>/okf_brain.db" "SELECT filepath, snippet(files_fts, 2, '[', ']', '…', 12) FROM files_fts WHERE files_fts MATCH 'keywords' ORDER BY bm25(files_fts, 0, 10, 1) LIMIT 10;"` (never drop the `ORDER BY`: without it you get the first ten matches, not the best). Read snippets before opening files.
 2. **Metadata:** `SELECT filepath, type, description FROM files WHERE ...` on the same database.
 3. **A folder:** list the whole folder the user named, plus a filename and content search for the topic across it. The index lags by up to one daemon run.
 4. **Fallback:** grep, for exact strings or when the index is stale.

@@ -203,7 +203,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `okf.config.json` |
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
-| `okf_search.py "<query>"` | `--limit N`, `--all` (include archives), `--json`, `--db`, `--no-vectors` | nothing (reads the databases) |
+| `okf_search.py "<query>"` | `--limit N` (default 10, or 8 with vectors; a last line says when more match), `--all` (include archives), `--json`, `--db`, `--no-vectors` | nothing (reads the databases) |
 | `okf_vectors.py` | `--db`, `--store`, `--rebuild` | `okf_vectors.db` (optional; needs the vector libraries) |
 | `eval/search_bench.py` | `freeze`, `derive`, `run --variant old|ranked|blend [--held-out]`, `grid`, `compare [--held-tag]`, `split [--tag]`, `queries`, `spotcheck` | frozen index copies, their vector stores and results in the given bench folder (data folder) |
 | `okf_sync_tidy.py` | `--dry-run` | moves conflict copies to the data folder |

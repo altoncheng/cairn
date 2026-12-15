@@ -1,6 +1,9 @@
 """Ranked full-text search over the vault index, for agents and people.
 
-    python3 okf_search.py "vendor risk" [--limit 10] [--all] [--json]
+    python3 okf_search.py "vendor risk" [--limit N] [--all] [--json]
+
+Shows the best 10 notes (8 when vectors are blended in); when more notes match the words,
+a last line says how many and suggests --limit, for broad questions.
 
 Best matches first: a word in a note's title counts ten times a word in its body
 (FTS5 bm25). Each hit shows the note's date (frontmatter `last_updated`, else the
@@ -47,7 +50,7 @@ def _note_date(last_updated, mtime):
     return ""
 
 
-def _run(conn, match, limit, include_archives, parts):
+def _run(conn, match, limit, include_archives, parts, counter=None):
     # Rank first without snippets: snippet() is costly, and with a broad OR query it would
     # otherwise be computed for every match before the list is cut to `limit`.
     ranked = conn.execute("SELECT rowid, filepath FROM files_fts WHERE files_fts MATCH ? "
@@ -56,9 +59,14 @@ def _run(conn, match, limit, include_archives, parts):
     for rowid, path in ranked:
         if not include_archives and is_archived(path, parts):
             continue
-        keep.append((rowid, path))
         if len(keep) >= limit:
-            break
+            if counter is None:
+                break
+            counter[0] += 1  # a match past the limit: counted, not fetched
+            if counter[0] >= COUNT_CAP:
+                break
+            continue
+        keep.append((rowid, path))
     has_files = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone()
     cols = {r[1] for r in conn.execute("PRAGMA table_info(files)")} if has_files else set()
@@ -104,7 +112,7 @@ def _plain_words(query):
     return words
 
 
-def search(conn, query, limit=10, include_archives=False, parts=None, vectors=None,
+def search(conn, query, limit=None, include_archives=False, parts=None, vectors=None,
            weights=None, info=None):
     """Returns (hits, how): how is "as given", "all words" or "any word".
 
@@ -113,16 +121,23 @@ def search(conn, query, limit=10, include_archives=False, parts=None, vectors=No
 
     vectors: a path to a vector store (okf_vectors.py) to blend in, or None for keyword
     only. weights: {"syntax": (kw, vec), "plain": (kw, vec)}, default WEIGHTS. info, if a
-    dict, is filled with "mode" ("keyword + vector" or "keyword only"), "reason", "kind"."""
+    dict, is filled with "mode" ("keyword + vector" or "keyword only"), "reason", "kind",
+    and "more": how many notes matching the words weren't shown (up to COUNT_CAP).
+    limit: None = DEFAULT_LIMIT, or BLEND_LIMIT when vectors are blended in."""
     info = info if info is not None else {}
     info.update({"mode": "keyword only", "reason": "vectors not asked for" if vectors is None else ""})
-    if vectors is None:
-        return _keyword(conn, query, limit, include_archives, parts)
-    vs = VectorSearch.open(vectors, conn)
-    if vs.reason:
-        info["reason"] = vs.reason
-        return _keyword(conn, query, limit, include_archives, parts)
-    kw_hits, how = _keyword(conn, query, POOL, include_archives, parts)
+    info["more"] = 0
+    vs = VectorSearch.open(vectors, conn) if vectors is not None else None
+    if vs is None or vs.reason:
+        if vs is not None:
+            info["reason"] = vs.reason
+        counter = [0]
+        hits, how = _keyword(conn, query, limit or DEFAULT_LIMIT, include_archives, parts, counter)
+        info["more"] = counter[0]
+        return hits, how
+    limit = limit or BLEND_LIMIT
+    counter = [0]
+    kw_hits, how = _keyword(conn, query, POOL, include_archives, parts, counter)
     kind = "syntax" if how == "as given" and _SYNTAX.search(query) else "plain"
     w_kw, w_vec = (weights or WEIGHTS)[kind]
     vec_ranked = vs.rank(query, conn, include_archives, parts) if w_vec else []
@@ -142,12 +157,17 @@ def search(conn, query, limit=10, include_archives=False, parts=None, vectors=No
             snippet = " ".join(words[:SNIPPET_WORDS]) + ("…" if len(words) > SNIPPET_WORDS else "")
             h = _hit_from_files(conn, path, snippet)
         hits.append(h)
+    shown = {h["path"] for h in hits}
+    info["more"] = counter[0] + sum(1 for h in kw_hits if h["path"] not in shown)
     info.update({"mode": "keyword + vector", "reason": "", "kind": kind})
     return hits, how
 
 
 POOL = 50
 RRF_K = 60
+DEFAULT_LIMIT = 10
+BLEND_LIMIT = 8   # blended results fill every slot; 8 keeps them as short as keyword's 10
+COUNT_CAP = 200   # matches past the limit are counted up to this many
 WEIGHTS = {"syntax": (2, 1), "plain": (1, 2)}  # pre-registered (specs/vector-search.md §4)
 STALE_DAYS = 7
 SNIPPET_WORDS = 12  # a vector-only hit's snippet: as long as a keyword snippet
@@ -258,24 +278,26 @@ def _current_hashes(conn):
     return None
 
 
-def _keyword(conn, query, limit, include_archives, parts):
+def _keyword(conn, query, limit, include_archives, parts, counter=None):
     if _SYNTAX.search(query):
         try:
-            return _run(conn, query, limit, include_archives, parts), "as given"
+            return _run(conn, query, limit, include_archives, parts, counter), "as given"
         except sqlite3.OperationalError:  # bad syntax: fall back to the plain words
             pass
     words = _plain_words(query)
     if not words:
         return [], "as given"
-    hits = _run(conn, " ".join('"%s"' % w for w in words), limit, include_archives, parts)
+    hits = _run(conn, " ".join('"%s"' % w for w in words), limit, include_archives, parts, counter)
     how = "all words"
     if not hits and len(words) > 1:
-        hits = _run(conn, " OR ".join('"%s"' % w for w in words), limit, include_archives, parts)
+        if counter is not None:
+            counter[0] = 0
+        hits = _run(conn, " OR ".join('"%s"' % w for w in words), limit, include_archives, parts, counter)
         how = "any word"
     return hits, how
 
 
-def format_hits(hits, how):
+def format_hits(hits, how, more=0):
     lines = []
     if how == "any word":
         lines.append("(no note has every word; showing notes with any of them)")
@@ -289,13 +311,16 @@ def format_hits(hits, how):
             lines.append("   " + " ".join(h["snippet"].split()))
     if not hits:
         lines.append("no matches")
+    elif more:
+        lines.append("(%s more notes match; for a broad question try --limit %d)"
+                     % ("%d+" % more if more >= COUNT_CAP else more, len(hits) + min(more, 20)))
     return "\n".join(lines)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Ranked full-text search over the vault index.")
     ap.add_argument("query")
-    ap.add_argument("--limit", type=int, default=10)
+    ap.add_argument("--limit", type=int, help="how many notes (default 10, or 8 with vectors)")
     ap.add_argument("--all", action="store_true", help="include archives")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--db", default=DB_FILE)
@@ -319,7 +344,8 @@ def main(argv=None):
         conn.close()
     reason = why or info.get("reason", "")
     if a.json:
-        print(json.dumps({"how": how, "mode": info["mode"], "reason": reason, "hits": hits},
+        print(json.dumps({"how": how, "mode": info["mode"], "reason": reason, "more": info.get("more", 0),
+                          "hits": hits},
                          ensure_ascii=False, indent=1))
         return
     # A user who never set vectors up (no store, or off) sees no vector messages at all.
@@ -328,7 +354,7 @@ def main(argv=None):
         print("(keyword + vector)")
     elif not quiet:
         print("(keyword only: %s)" % reason)
-    print(format_hits(hits, how))
+    print(format_hits(hits, how, info.get("more", 0)))
 
 
 if __name__ == "__main__":

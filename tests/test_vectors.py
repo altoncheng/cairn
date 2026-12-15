@@ -349,5 +349,42 @@ class Blend(Base):
         self.assertTrue(out.getvalue().startswith("(keyword only: --no-vectors)"))
 
 
+    def test_blend_default_limit_and_more_hint(self):
+        notes = NOTES + [("Wiki/Food %d.md" % i, "Food %d" % i, "food notes number %d" % i) for i in range(12)]
+        os.remove(self.db)
+        make_index(self.db, notes)
+        paths, _, info = self.search("food")
+        self.assertEqual(len(paths), okf_search.DEFAULT_LIMIT)  # no store yet: keyword only
+        self.assertGreater(info["more"], 0)
+        self.build()
+        okf_search.VectorSearch._cache = {}
+        paths, hits, info = self.search("food")
+        self.assertEqual(info["mode"], "keyword + vector")
+        self.assertEqual(len(paths), okf_search.BLEND_LIMIT)
+        self.assertEqual(info["more"], 12 - sum(1 for p in paths if p.startswith("Wiki/Food ")))
+        text = okf_search.format_hits(hits, "all words", info["more"])
+        self.assertIn("more notes match; for a broad question try --limit", text.splitlines()[-1])
+        paths, _, _ = self.search("food", limit=20)
+        self.assertGreater(len(paths), okf_search.BLEND_LIMIT)
+
+
+class KeywordHint(unittest.TestCase):
+    def test_keyword_more_hint(self):
+        d = tempfile.mkdtemp()
+        try:
+            db = os.path.join(d, "okf_brain.db")
+            make_index(db, [("Wiki/N%d.md" % i, "N%d" % i, "shared word") for i in range(13)])
+            conn = sqlite3.connect(db)
+            info = {}
+            hits, how = okf_search.search(conn, "shared", info=info, parts=[])
+            conn.close()
+            self.assertEqual((len(hits), info["more"]), (okf_search.DEFAULT_LIMIT, 3))
+            self.assertTrue(okf_search.format_hits(hits, how, 3).endswith(
+                "(3 more notes match; for a broad question try --limit 13)"))
+            self.assertNotIn("more notes", okf_search.format_hits(hits[:2], how, 0))
+        finally:
+            shutil.rmtree(d)
+
+
 if __name__ == "__main__":
     unittest.main()

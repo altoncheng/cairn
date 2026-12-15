@@ -144,8 +144,9 @@ def _old_search(conn, query, limit=TOP):
 
 
 def _ranked_search(conn, query, limit=TOP):
-    hits, how = okf_search.search(conn, query, limit=limit)
-    return hits, okf_search.format_hits(hits, how)
+    info = {}
+    hits, how = okf_search.search(conn, query, limit=limit, info=info)
+    return hits, okf_search.format_hits(hits, how, info.get("more", 0))
 
 
 class _Blend(object):
@@ -156,13 +157,13 @@ class _Blend(object):
     def __init__(self, weights=None):
         self.weights = weights
 
-    def __call__(self, conn, query, limit=TOP):
+    def __call__(self, conn, query, limit=None):
         info = {}
         hits, how = okf_search.search(conn, query, limit=limit, vectors=_Blend.store,
                                       weights=self.weights, info=info)
         if info["mode"] != "keyword + vector":
             raise BenchError("blend fell back to keyword only: %s" % info["reason"])
-        return hits, okf_search.format_hits(hits, how)
+        return hits, okf_search.format_hits(hits, how, info.get("more", 0))
 
 
 VARIANTS = {"old": _old_search, "ranked": _ranked_search, "blend": _Blend()}

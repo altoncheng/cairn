@@ -52,7 +52,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
    15 */6 * * * /path/to/python3 /path/to/vault/AI/Scripts/okf_vectors.py >> /tmp/okf_vectors.log 2>&1
    ```
 
-That's all. Search as before; the first line of the output says `(keyword + vector)`.
+That's all. Search as before; the first line of the output says `(keyword + vector)`. Blended search shows the best 8 notes; when more match, the last line says how many. For a broad question, ask for more with `--limit 20`.
 
 ## Checking on it
 

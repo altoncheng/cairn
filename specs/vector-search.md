@@ -1,6 +1,6 @@
 # Spec: Vector search blended with keyword search
 
-- **Status:** Agreed 2026-12-15; built (`73330e9`); not adopted yet: result size and the fresh held-out check are open (§ Results)
+- **Status:** Agreed 2026-12-15; built; passes the keep rule on tuning queries with 8 results; the fresh held-out check is still to run (§ Results)
 - **Date:** 2026-12-15
 - **Serves:** journey 2 (ask the AI about your own notes and get a grounded answer); queue 21
 - **Door:** one-way for the new dependency rule (I12), the vector store's format and the config key; two-way for the blend's weights and the chunk size, which the test set judges
@@ -46,6 +46,8 @@ Run by its own cron line after the 6-hourly daemon run, with a Python that has t
 **Query kind:** a query is a **syntax** query when `okf_search` runs it as given (the `how` value `as given`); otherwise it's **plain**, including a query that had syntax but fell back to plain words.
 
 **Weights:** pre-registered default, syntax 2:1 (keyword:vector), plain 1:2. Alternatives (syntax 1:1, 3:1, keyword only; plain 1:1, 1:3) are scored and recorded, but a different pair replaces the default only if it beats the default by 2 or more tuning queries at hit@3 and doesn't lose on the fresh held-out set. This limits overfitting the 35 tuning queries.
+
+**How many:** 8 results by default when vectors are blended in (10 for keyword only), decided by the owner 2026-12-15 after the token results below. When more notes match the query's words than are shown, a last line says how many and suggests `--limit` (`(14 more notes match; for a broad question try --limit 22)`), and `--json` gives the count as `more`, so a broad question can ask for more.
 
 **Output:** hits found only by vectors show their chunk's first 12 words as the snippet (as long as a keyword snippet). The first line, and `--json`'s `mode` field, say `keyword + vector` or `keyword only (<reason>)`. `how` keeps its three values (`as given`, `all words`, `any word`), and the JSON adds `mode` and `reason`.
 
@@ -162,8 +164,10 @@ Weight grid (`search_bench.py grid`), hit@3 / hit@1: every pair scored 15–17 /
 | 8 results, 12-word snippets | 9 | 17 | 5 of 10 | 0.404 | 673 | passes (+6%) |
 | 7 results, 12-word snippets | 9 | 17 | 5 of 10 | 0.401 | 590 | passes (−7%) |
 
-Hits rise by 4 (the rule needs 2). The tokens rise because the blend always fills 10 results, where keyword search averaged 7.3 (an AND query often matches few notes); per result the cost is the same (about 90 tokens). The 12-word snippet is adopted. Returning fewer results by default changes behavior agents see, so it waits for the owner. The fresh held-out check (§6) hasn't run: the new queries aren't made yet.
+Hits rise by 4 (the rule needs 2). The tokens rose because the blend always fills 10 results, where keyword search averaged 7.3 (an AND query often matches few notes); per result the cost is the same (about 90 tokens). The 12-word snippet is adopted, and the owner chose 8 results by default with a "more notes match" line pointing at `--limit`.
+
+**With both (and the hint line counted for both):** keyword 13 hit@3, 641 tokens; blend 17 hit@3, 9 hit@1, 685 tokens (+7%): **keep** on tuning queries. The fresh held-out check (§6) hasn't run: the new queries aren't made yet.
 
 ## Open questions
 
-- Default number of results when vectors are blended (10 today): 8 passes the token rule with nothing lost in the top 3.
+- None.
