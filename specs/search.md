@@ -1,6 +1,6 @@
 # Spec: Search that finds the right section, measured
 
-- **Status:** Draft
+- **Status:** Agreed 2026-12-14 (labeling by a separate agent with owner spot-checks, at the owner's request)
 - **Date:** 2026-12-14
 - **Serves:** journey 2 (ask the AI about your own notes and get a current, grounded answer); queue 15, 16, the rest of 17, and 20
 - **Door:** one-way for the database schema and the search command agents rely on (design §3.2, §4.5, §4.6); two-way for ranking weights, which the test set judges
@@ -26,10 +26,12 @@ Before any search change, a private test set of real queries, each with the note
 Freshness (a note written since the last index run) isn't a test-set kind: it's a property of when the index was built, so a frozen query set can't keep testing it. It's covered by tests and one end-to-end check instead (step 4).
 
 **Where the queries come from**, about 80 in all, no fewer than 12 per kind:
-- **Real agent searches:** full-text queries agents actually ran, taken from Claude Code session transcripts on the hub, paired with the note the session then opened and used. A script proposes the pairs; the owner judges each by the note's content, not by what the agent happened to open (the old search limited what it could reach), and adds any other note that should have matched. Transcripts are read locally and never leave the machine.
-- **Filed thoughts:** Thought cards and the page and heading they were filed under. A ready-made source of `wording` cases, labeled by the owner's own filing.
-- **Evaluation tasks:** the first 13 tasks' search needs, never the held-out tasks.
-- **The owner:** about 10 questions the way he'd ask them, written without looking at the notes.
+- **Filed thoughts** (about 30): Thought cards and the page and heading they were filed under. Already labeled by the owner's own filing, and a ready-made source of `wording` cases.
+- **Evaluation tasks** (about 10): the first 13 tasks' search needs, labeled from the owner's answer keys; never the held-out tasks.
+- **Real agent searches** (about 30): full-text queries agents actually ran, taken from Claude Code session transcripts on the hub. Only the query text is kept; transcripts are read locally and never leave the machine.
+- **The owner** (5): questions written the way he'd ask them, without looking at the notes, each with the note that answers it.
+
+**Labeling:** the agent searches and any query without a label go to a **labeling agent**: a fresh session on a different model from the one tuning search, which names the right note and section by reading folders and notes directly. It never uses `okf_search.py` or the FTS index, so its labels can't just echo what search already finds. The owner then checks a random 10 of its labels (fixed seed): if he agrees with at least 8, its labels stand; if not, the misses are reviewed and the labeling prompt fixed before any are used.
 
 **Held out:** a fifth of the queries, chosen at random within each kind (fixed seed) when the file is made, so each kind has at least 2 or 3. They are scored only once per step below, at its end, never while trying weights.
 
@@ -70,7 +72,7 @@ Tried one at a time, kept only by the rule above:
 
 ## Contracts and invariants
 
-- **Reads:** notes (I-series: notes are the source of truth), Claude Code transcripts on the hub (test-set building only, read-only, local).
+- **Reads:** notes (I-series: notes are the source of truth), Claude Code transcripts on the hub (test-set building only, read-only, local; only query strings are kept, and those go to the labeling agent's session on the subscription like any other session).
 - **Writes:** the database in the data folder (new `sections_fts` table and WAL mode, design §4.5; the lock overlaps queue 8, one writer at a time, and is the same mechanism); `searchset.json` and bench results in the data folder. Never the vault (I1).
 - **Search stays a reader:** `okf_search.py` opens the database read-only and makes no model or network calls.
 - **Runs on the hub only** (design §1); Python 3.7 standard library and SQLite's FTS5, like everything else.
@@ -89,7 +91,8 @@ Tried one at a time, kept only by the rule above:
 - [ ] WHEN a variant is compared with a baseline THE SYSTEM SHALL refuse if they were scored on different database copies
 - [ ] WHEN the keep rule is applied THE SYSTEM SHALL keep a change only if tuning hit@3 rises by 2 or more, held-out hit@3 falls by at most 1, and result tokens rise by at most 10%
 - [ ] WHEN an expected answer names a section (`path#Heading`) THE SYSTEM SHALL count a hit only if that section is returned, not just the note
-- [ ] WHEN the test-set builder proposes pairs from transcripts THE SYSTEM SHALL write proposals for the owner to confirm, never the test set itself, and never send transcript text anywhere
+- [ ] WHEN the proposer reads transcripts THE SYSTEM SHALL keep only full-text query strings, write them as unlabeled candidates (never into the test set directly), and make no network or model calls
+- [ ] WHEN labels come from the labeling agent THE SYSTEM SHALL pick 10 at random (fixed seed) for the owner, and mark them usable only if he agrees with at least 8
 - [ ] WHEN the test set is made THE SYSTEM SHALL mark a random fifth of each kind held out, with a fixed seed
 - [ ] WHEN the index is built THE SYSTEM SHALL write one `sections_fts` row per heading section, with its heading path, and one row for a note with no headings
 - [ ] WHEN `okf_search.py` returns hits THE SYSTEM SHALL group them by note, best section first, with the matching heading path shown
@@ -108,7 +111,8 @@ Tried one at a time, kept only by the rule above:
 | Same database copy | `tests/test_search.py::test_compare_needs_same_copy` |
 | Keep rule | `tests/test_search.py::test_keep_rule` |
 | Section-level hits | `tests/test_search.py::test_section_expected` |
-| Proposals only, local | `tests/test_search.py::test_transcript_proposals` |
+| Queries only, local | `tests/test_search.py::test_transcript_queries` |
+| Spot-check gate | `tests/test_search.py::test_spot_check_gate` |
 | Held-out split | `tests/test_search.py::test_held_out_seed` |
 | Section rows | `tests/test_okf.py::test_sections_indexed` |
 | Grouped results | `tests/test_okf.py::Search::test_grouped_by_note` |
@@ -119,8 +123,13 @@ Tried one at a time, kept only by the rule above:
 | `data:` stripped | `tests/test_okf.py::test_data_uri_stripped` |
 | Old index fallback | `tests/test_okf.py::Search::test_no_sections_table` |
 
+## Decisions (settled 2026-12-14)
+
+- **Transcripts:** the proposer reads only full-text query strings from Claude Code transcripts on the hub; nothing else is kept and nothing leaves the machine.
+- **Size:** about 80 queries; add one whenever an agent misses something in daily use.
+- **Order:** step 5 (images) → 2 (sections) → 4 (freshness) → 3 (signals), each benchmarked.
+- **Owner's work:** 10 spot checks of the labeling agent and 5 questions of his own, about 15 minutes.
+
 ## Open questions
 
-- **Transcript mining:** Claude Code keeps session transcripts under `~/.claude/projects/`. Proposal: read only the full-text queries and the file opened next, show the owner the proposed pairs, and keep nothing else. The owner should agree before any transcript is read.
-- **Test-set size:** 80 queries, at least 12 per kind, is a guess at what the owner will confirm in about an hour. Proposal: start there and add a query whenever an agent misses something in daily use, so the set follows real failures.
-- **Order of steps 2–5:** proposal: 5 (images, small and safe) → 2 (sections) → 4 (freshness) → 3 (signals), each benchmarked.
+None.
