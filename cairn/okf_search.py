@@ -27,7 +27,12 @@ import re
 import sqlite3
 import sys
 
-from okf_common import DATA_DIR, cfg
+from okf_common import DATA_DIR
+try:
+    from okf_common import cfg
+except ImportError:  # an older okf_common without config: every key takes its default
+    def cfg(*keys):
+        raise KeyError(keys[0])
 
 DB_FILE = os.path.join(DATA_DIR, "okf_brain.db")
 TITLE_WEIGHT = 10.0
@@ -35,8 +40,15 @@ BODY_WEIGHT = 1.0
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
+DEFAULT_ARCHIVE_PARTS = ["Wiki/4-Archives/", "/Archive/"]
+
+
 def is_archived(path, parts=None):
-    parts = parts if parts is not None else (cfg("search", "archive_parts") or [])
+    if parts is None:
+        try:
+            parts = cfg("search", "archive_parts") or []
+        except (KeyError, TypeError):
+            parts = DEFAULT_ARCHIVE_PARTS
     return any(p in path or path.startswith(p) for p in parts)
 
 

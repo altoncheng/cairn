@@ -18,7 +18,12 @@ import os
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
-from okf_common import DATA_DIR, cfg  # noqa: E402
+from okf_common import DATA_DIR  # noqa: E402
+try:  # noqa: E402
+    from okf_common import cfg
+except ImportError:  # an older okf_common without config: every key takes its default
+    def cfg(*keys):
+        raise KeyError(keys[0])
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 DIM = 384

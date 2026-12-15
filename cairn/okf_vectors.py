@@ -22,9 +22,19 @@ import sys
 import tempfile
 import time
 
-from okf_common import DATA_DIR, cfg
+from okf_common import DATA_DIR
+try:
+    from okf_common import cfg
+except ImportError:  # an older okf_common without config: every key takes its default
+    def cfg(*keys):
+        raise KeyError(keys[0])
+
+import re
 
 CHUNK_WORDS = 150
+STALE_HOURS = 36  # more than this many hours old: the health line says STALE (missed runs)
+# Pasted images (base64 text) are left out even where the index still holds them.
+_DATA_URI = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]+")
 HEAD_WORDS = 25
 DB_FILE = os.path.join(DATA_DIR, "okf_brain.db")
 STORE_FILE = os.path.join(DATA_DIR, "okf_vectors.db")
@@ -53,7 +63,7 @@ def store_for(db):
 
 
 def chunks(title, body, size=CHUNK_WORDS):
-    words = (body or "").split()
+    words = _DATA_URI.sub("data:[embedded]", body or "").split()
     if not words:
         return [title or ""]
     return ["%s: %s" % (title, " ".join(words[i:i + size])) for i in range(0, len(words), size)]
@@ -237,7 +247,11 @@ def health(db=DB_FILE, store=None, now=None):
         behind = None
     finally:
         conn.close()
-    line = "vectors %s old" % _age((now or time.time()) - built)
+    age = (now or time.time()) - built
+    if age > STALE_HOURS * 3600:
+        line = "vectors STALE (%s old; check the okf_vectors.py cron line and its log)" % _age(age)
+    else:
+        line = "vectors %s old" % _age(age)
     if behind:
         line += ", %d notes behind" % behind
     return line

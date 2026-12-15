@@ -146,6 +146,8 @@ class Store(Base):
         self.assertEqual(len(cs), 3)
         self.assertTrue(all(c.startswith("T: ") for c in cs))
         self.assertEqual(okf_vectors.chunks("T", ""), ["T"])
+        self.assertEqual(okf_vectors.chunks("T", "see data:image/png;base64,iVBORw0KGgo= here"),
+                         ["T: see data:[embedded] here"])
 
     def test_only_changed_notes(self):
         first = self.build()
@@ -237,6 +239,7 @@ class HealthWithStore(Base):
         conn.commit()
         conn.close()
         self.assertEqual(okf_vectors.health(self.db, now=now), "vectors 3h old, 2 notes behind")
+        self.assertTrue(okf_vectors.health(self.db, now=time.time() + 40 * 3600).startswith("vectors STALE (40h old"))
         import okf_memory
         self.assertIn(" · vectors 3h old, 2 notes behind · snapshot",
                       okf_memory.health_line([], "x", None, okf_vectors.health(self.db, now=now)))
