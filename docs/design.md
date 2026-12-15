@@ -22,6 +22,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 
 **Non-goals.**
 - Not multi-user, not a server, no sync of its own (the vault's own sync is used as is).
+- Not on every device. One computer, the **hub**, runs the scheduled jobs, keeps the index and hosts agent sessions; other devices (phone, a second computer) get the results through the vault's sync: `now.md`, filed thoughts, moved cards, the health line. Agents reach the vault from elsewhere by remote control of a hub session. Running the jobs on two machines at once is unsafe until queue 8 (one writer at a time).
 - No paid API calls. AI runs on the user's own subscription or not at all.
 - No semantic or vector search yet. Ranked keyword search with stemming is the default; vectors wait for evidence that misses come from different wording (queue 14), which hasn't been tested.
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
