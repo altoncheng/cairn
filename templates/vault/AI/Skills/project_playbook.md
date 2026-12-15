@@ -26,6 +26,8 @@ Step up one size if **any** of these hold: it crosses a one-way door; it takes m
 
 ## Phase 0: brief (Project only, before any code)
 
+Start with the intent read-back (`AGENTS.md`, "Sizing the work"): say what you think the goal is, what done looks like and what you'd leave out, and let the owner correct it. The answer seeds the Problem and Goal below.
+
 Fill in `docs/brief.md` in the repo; keep it to one page. Research behind it (comparisons, reading, interviews) goes in the project's vault folder, `Wiki/1-Projects/<Name>/`, not the repo; the brief and specs cite the conclusions.
 
 1. **Problem:** what problem, for whom, in three sentences or fewer.
