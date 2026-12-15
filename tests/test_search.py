@@ -1,0 +1,141 @@
+"""Tests for eval/search_bench.py (specs/search.md)."""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "eval"))
+import search_bench as sb  # noqa: E402
+
+
+def make_db(path):
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE VIRTUAL TABLE files_fts USING fts5(filepath UNINDEXED, title, body, "
+                 "tokenize='porter unicode61')")
+    conn.execute("CREATE TABLE files (filepath TEXT PRIMARY KEY, mtime REAL, type TEXT, "
+                 "description TEXT, last_updated TEXT)")
+    rows = [("Wiki/Trading.md", "Trading", "risk risk vendor"),
+            ("Wiki/Manufacturing.md", "Manufacturing", "a vendor and some risk"),
+            ("Wiki/Vendor Risk.md", "Vendor Risk", "how to assess a vendor"),
+            ("Wiki/Shooting.md", "Shooting", "elbow at the brow, follow through")]
+    for p, t, b in rows:
+        conn.execute("INSERT INTO files_fts VALUES (?, ?, ?)", (p, t, b))
+        conn.execute("INSERT INTO files VALUES (?, 1765000000, 'Reference', ?, NULL)", (p, t))
+    conn.commit()
+    conn.close()
+
+
+QUERIES = [
+    {"id": "q1", "query": "vendor risk", "expect": ["Wiki/Vendor Risk.md"], "kind": "words", "source": "agent"},
+    {"id": "q2", "query": "assess", "expect": ["Wiki/Vendor Risk.md"], "kind": "words", "source": "agent"},
+    {"id": "q3", "query": "jumpshot form", "expect": ["Wiki/Shooting.md"], "kind": "wording", "source": "cards"},
+    {"id": "q4", "query": "elbow", "expect": ["Wiki/Shooting.md#Form"], "kind": "section", "source": "owner"},
+    {"id": "q5", "query": "follow through", "expect": ["Wiki/Shooting.md"], "kind": "current", "source": "eval"},
+]
+
+
+class Bench(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.live = os.path.join(self.tmp, "live dir", "okf_brain.db")
+        os.makedirs(os.path.dirname(self.live))
+        make_db(self.live)
+        self.bench = os.path.join(self.tmp, "bench")
+        self.db = sb.freeze(self.live, self.bench)
+        self.queries = [dict(q) for q in QUERIES]
+
+    def test_freeze_copies_once_per_day(self):
+        self.assertTrue(os.path.exists(self.db))
+        self.assertEqual(sb.file_hash(self.db), sb.file_hash(self.db))
+        with self.assertRaises(sb.BenchError):
+            sb.freeze(self.live, self.bench)
+
+    def test_bench_report(self):
+        res = sb.run(self.db, self.queries, "ranked", include_held_out=True)
+        m = res["metrics"]
+        self.assertEqual(m["tuning"]["n"], 5)
+        self.assertEqual(m["tuning"]["hit1"], 3)  # q1, q2, q5; q3 has no shared words; q4 wants a section
+        self.assertIn("wording", m["kinds"])
+        self.assertGreater(m["tuning"]["tokens"], 0)
+        text = sb.report(res)
+        self.assertIn("hit@1 3 of 5", text)
+
+    def test_old_variant_is_unranked(self):
+        old = sb.run(self.db, self.queries[:1], "old")
+        new = sb.run(self.db, self.queries[:1], "ranked")
+        self.assertEqual(old["rows"][0]["top"][0], "Wiki/Trading.md")  # row order
+        self.assertEqual(new["rows"][0]["rank"], 1)
+
+    def test_section_expected(self):
+        self.assertIsNone(sb._hit_rank([{"path": "Wiki/Shooting.md"}], ["Wiki/Shooting.md#Form"]))
+        self.assertEqual(sb._hit_rank([{"path": "Wiki/Shooting.md", "section": "Shooting › Form"}],
+                                      ["Wiki/Shooting.md#Form"]), 1)
+
+    def test_held_out_seed(self):
+        qs = [{"id": "w%d" % i, "query": "x", "expect": ["a"], "kind": k}
+              for i, k in enumerate(["words"] * 10 + ["wording"] * 5)]
+        a = [q["held_out"] for q in sb.split([dict(q) for q in qs])]
+        b = [q["held_out"] for q in sb.split([dict(q) for q in qs])]
+        self.assertEqual(a, b)
+        held = [q for q in sb.split(qs) if q["held_out"]]
+        self.assertEqual(sum(1 for q in held if q["kind"] == "words"), 2)
+        self.assertEqual(sum(1 for q in held if q["kind"] == "wording"), 1)
+
+    def test_held_out_not_scored_unless_asked(self):
+        self.queries[0]["held_out"] = True
+        res = sb.run(self.db, self.queries, "ranked")
+        self.assertEqual(res["metrics"]["tuning"]["n"], 4)
+        self.assertEqual(res["metrics"]["held_out"]["n"], 0)
+
+    def test_compare_needs_same_copy(self):
+        a = sb.run(self.db, self.queries, "old")
+        b = dict(sb.run(self.db, self.queries, "ranked"), db_hash="other")
+        with self.assertRaises(sb.BenchError):
+            sb.compare(a, b)
+
+    def test_keep_rule(self):
+        def res(hit3, tokens, held=None):
+            m = {"tuning": {"hit3": hit3, "tokens": tokens}, "held_out": {"hit3": held or 0}}
+            return {"db_hash": "x", "metrics": m, "held_out_included": held is not None}
+        self.assertTrue(sb.compare(res(10, 100), res(12, 110))[0])
+        self.assertFalse(sb.compare(res(10, 100), res(11, 100))[0])     # gain too small
+        self.assertFalse(sb.compare(res(10, 100), res(12, 111))[0])     # tokens up > 10%
+        self.assertFalse(sb.compare(res(10, 100, 5), res(12, 100, 3))[0])  # held out fell 2
+        self.assertTrue(sb.compare(res(10, 100, 5), res(12, 100, 4))[0])
+
+    def test_unfinished_set_refused(self):
+        path = os.path.join(self.tmp, "set.json")
+        with open(path, "w") as fh:
+            json.dump({"queries": [{"id": "a", "query": "x", "expect": [], "kind": "odd"}]}, fh)
+        with self.assertRaises(sb.BenchError) as cm:
+            sb.load_set(path)
+        self.assertIn("needs query and expect", str(cm.exception))
+        self.assertIn("kind must be", str(cm.exception))
+
+    def test_transcript_queries(self):
+        proj = os.path.join(self.tmp, "projects", "p")
+        os.makedirs(proj)
+        cmd1 = "sqlite3 db \"SELECT filepath FROM files_fts WHERE files_fts MATCH 'vendor risk' LIMIT 10;\""
+        cmd2 = "python3 cairn/okf_search.py \"basketball form\""
+        lines = [{"message": {"content": [{"type": "tool_use", "input": {"command": c}}]}} for c in (cmd1, cmd2, cmd1)]
+        lines.append({"message": {"content": [{"type": "text", "text": "MATCH 'secret words'"}]}})
+        lines.append({"message": {"content": [{"type": "tool_use", "input": {"command": "x MATCH 'keywords'"}}]}})
+        with open(os.path.join(proj, "s.jsonl"), "w") as fh:
+            fh.write("\n".join(json.dumps(l) for l in lines) + "\nnot json MATCH\n")
+        found = sb.agent_queries(os.path.join(self.tmp, "projects"))
+        self.assertEqual(found, [{"query": "vendor risk", "times": 2}, {"query": "basketball form", "times": 1}])
+
+    def test_spot_check_gate(self):
+        qs = [{"id": "a%02d" % i, "source": "agent"} for i in range(30)] + [{"id": "o1", "source": "owner"}]
+        pick = sb.spotcheck(qs, "agent")
+        self.assertEqual(len(pick), 10)
+        self.assertEqual(pick, sb.spotcheck(qs, "agent"))
+        self.assertTrue(all(q["source"] == "agent" for q in pick))
+        self.assertTrue(sb.spotcheck_passes(8, 10))
+        self.assertFalse(sb.spotcheck_passes(7, 10))
+        self.assertFalse(sb.spotcheck_passes(0, 0))

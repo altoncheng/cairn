@@ -26,12 +26,12 @@ Before any search change, a private test set of real queries, each with the note
 Freshness (a note written since the last index run) isn't a test-set kind: it's a property of when the index was built, so a frozen query set can't keep testing it. It's covered by tests and one end-to-end check instead (step 4).
 
 **Where the queries come from**, about 80 in all, no fewer than 12 per kind:
-- **Filed thoughts** (about 30): Thought cards and the page and heading they were filed under. Already labeled by the owner's own filing, and a ready-made source of `wording` cases.
+- **Board cards** (about 30): the text of task-board cards, the owner's own words written before this test existed, paired with the wiki note and section each belongs to, where one exists. A natural source of `wording` cases. (The planned source was Thought cards already filed, but on 2026-12-14 the filing flow had filed none.)
 - **Evaluation tasks** (about 10): the first 13 tasks' search needs, labeled from the owner's answer keys; never the held-out tasks.
 - **Real agent searches** (about 30): full-text queries agents actually ran, taken from Claude Code session transcripts on the hub. Only the query text is kept; transcripts are read locally and never leave the machine.
 - **The owner** (5): questions written the way he'd ask them, without looking at the notes, each with the note that answers it.
 
-**Labeling:** the agent searches and any query without a label go to a **labeling agent**: a fresh session on a different model from the one tuning search, which names the right note and section by reading folders and notes directly. It never uses `okf_search.py` or the FTS index, so its labels can't just echo what search already finds. The owner then checks a random 10 of its labels (fixed seed): if he agrees with at least 8, its labels stand; if not, the misses are reviewed and the labeling prompt fixed before any are used.
+**Labeling:** the agent searches, board cards and any query without a label go to a **labeling agent**: a fresh session on a different model from the one tuning search, which names the right note and section by reading folders and notes directly. It never uses `okf_search.py` or the FTS index, so its labels can't just echo what search already finds. The owner then checks a random 10 of its labels (fixed seed): if he agrees with at least 8, its labels stand; if not, the misses are reviewed and the labeling prompt fixed before any are used.
 
 **Held out:** a fifth of the queries, chosen at random within each kind (fixed seed) when the file is made, so each kind has at least 2 or 3. They are scored only once per step below, at its end, never while trying weights.
 

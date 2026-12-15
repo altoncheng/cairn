@@ -200,6 +200,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
 | `okf_search.py "<query>"` | `--limit N`, `--all` (include archives), `--json`, `--db` | nothing (reads the database) |
+| `eval/search_bench.py` | `freeze`, `run --variant old|ranked [--held-out]`, `compare`, `split`, `queries`, `spotcheck` | frozen index copies and results in the given bench folder (data folder) |
 | `okf_sync_tidy.py` | `--dry-run` | moves conflict copies to the data folder |
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
