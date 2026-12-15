@@ -220,6 +220,20 @@ class Runs(Base):
         self.assertEqual(open(os.path.join(work, "Wiki", "Money.md")).read(), "| a | b |\n|---|---|\n")
         self.assertFalse(os.path.exists(os.path.join(work, "Wiki", "stray.py")))
 
+    def test_limit_stops_batch_without_saving(self):
+        self.copies()
+        calls = []
+
+        def runner(prompt, cwd, env):
+            calls.append(1)
+            if len(calls) > 2:
+                return {"is_error": True, "result": "You've hit your session limit \u00b7 resets 5pm"}
+            return fake_result()
+        with self.assertRaises(ek.EvalError):
+            ek.run_all(self.out, self.tasks, runner, max_runs=5)
+        saved = [p for p in ek.run_plan(self.tasks) if os.path.exists(ek.result_path(self.out, p[1], p[0], p[2]))]
+        self.assertEqual(saved, ek.run_plan(self.tasks)[:2])
+
     def test_error_result_scored_wrong(self):
         self.copies()
 
@@ -252,6 +266,11 @@ class Grading(Base):
         self.assertFalse(g["stale"])
         self.assertNotIn("error", g)
         self.assertEqual(ek.parse_grade("no json here")["error"], "unparsed grade")
+
+    def test_limit_reply_is_not_saved(self):
+        self.assertTrue(ek.limit_hit("You've hit your session limit · resets 5pm (America/Los_Angeles)", True))
+        self.assertFalse(ek.limit_hit("You've hit your session limit", False))
+        self.assertFalse(ek.limit_hit("A long real answer that mentions a usage limit reached " + "x" * 400, True))
 
     def test_grader_sees_changes(self):
         task = self.tasks["tasks"][2]

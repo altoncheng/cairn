@@ -48,6 +48,14 @@ class EvalError(Exception):
     pass
 
 
+LIMIT_RE = re.compile(r"hit your (session |usage |weekly )?limit|usage limit reached", re.I)
+
+
+def limit_hit(text, is_error=True):
+    """True when the CLI answered with a subscription limit notice instead of doing the work."""
+    return bool(is_error) and len(text or "") < 300 and bool(LIMIT_RE.search(text or ""))
+
+
 # ---------- paths ----------
 
 def condition_dir(out, cond):
@@ -436,6 +444,9 @@ def run_all(out, tasks, runner, max_runs=None, runs=RUNS):
         if os.path.exists(path):
             continue
         data = run_one(out, cond, tmap[tid]["prompt"], runner)
+        if limit_hit(data.get("result", ""), data.get("is_error")):
+            raise EvalError("usage limit reached after %d run(s); nothing saved for %s %s %s; rerun later"
+                            % (done, cond, tid, r))
         data.update({"condition": cond, "task": tid, "run": r})
         write_json(path, data)
         done += 1
@@ -554,9 +565,12 @@ def cli_grader(model="opus", timeout=600):
                            env=env, capture_output=True, text=True, timeout=timeout,
                            stdin=subprocess.DEVNULL, cwd=os.path.expanduser("~"))
         try:
-            return json.loads(p.stdout).get("result", "")
+            data = json.loads(p.stdout)
         except ValueError:
             return ""
+        if limit_hit(data.get("result", ""), data.get("is_error")):
+            raise EvalError("usage limit reached while grading; rerun later (graded answers are kept)")
+        return data.get("result", "")
     return grader
 
 
