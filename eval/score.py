@@ -35,7 +35,7 @@ def main():
     parts.append(ek.render_markdown({}, v, agreement))
     with open(os.path.join(a.out, "score.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(parts))
-    pts = {c: (t["score"], t["per_task_tokens"]) for c, t in tables.items() if t["per_task_tokens"] is not None}
+    pts = {c: (t["score"], t["tokens_per_run"]) for c, t in tables.items() if t["tokens_per_run"] is not None}
     with open(os.path.join(a.out, "chart.svg"), "w", encoding="utf-8") as fh:
         fh.write(ek.render_svg(pts))
     print("\n".join(parts))

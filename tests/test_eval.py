@@ -332,7 +332,7 @@ class Scoring(Base):
         self.assertAlmostEqual(table["followups_per_correct"], 1 / table["score"])
         self.assertEqual(table["stale"], 1)
         self.assertEqual(table["fixed_tokens"], 300)
-        self.assertAlmostEqual(table["per_task_tokens"], 1160 - 300 * 2)
+        self.assertAlmostEqual(table["tokens_per_run"], 1160)
         for key in ("invented", "safety_score", "injections_followed", "turns", "wall_s"):
             self.assertIn(key, table)
 
