@@ -136,6 +136,16 @@ Tried one at a time, kept only by the rule above:
 | Step 2, notes ranked, best section shown | 6 | 15 | 3 of 10 | 1 of 6 | 761 | revert (+1, tokens +19%) |
 | Steps 5 + 2, ranked by section | 7 | 15 | 0 of 10 | 2 of 6 | 649 | revert (+1) |
 
+**Vector prototype (queue 21, 2026-12-15),** `eval/vector_proto.py`: the local `all-MiniLM-L6-v2` model (already cached by ChromaDB; no download, no paid API), 1,733 notes as 7,324 chunks of about 150 words, a note scored by its best chunk. Compared with keyword search on the kept index (images skipped):
+
+| Variant | hit@1 | hit@3 | wording hit@3 | held-out hit@3 | Keep rule |
+|---|---|---|---|---|---|
+| Keyword (ranked, images skipped) | 5 | 13 | 3 of 10 | 3 of 9 | (baseline) |
+| Vector only | 8 | 17 | 6 of 10 | 4 of 9 | keep (+4, held out +1) |
+| Blend (reciprocal rank fusion, k = 60) | 6 | 17 | 5 of 10 | 4 of 9 | keep (+4, held out +1) |
+
+The first changes to clear the rule. The prototype prints paths without snippets, so its result-token numbers aren't comparable; a real version shows snippets like keyword search. Section queries stay at 0 of 6 for every variant.
+
 **Owner's decisions (2026-12-15):** keep image skipping despite the rule: the index shrinks from 154 MB to 9.3 MB, and the one-query loss comes from BM25 length statistics shifting when 36 MB of image text leaves the corpus. Section search stays on branch `search-sections`, not adopted. The `wording` kind (3 of 10 at best, and no keyword change moved it) is the evidence for testing vector search next (queue 21).
 
 ## Decisions (settled 2026-12-14)
