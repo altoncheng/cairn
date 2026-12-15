@@ -184,6 +184,20 @@ def extract_frontmatter(content):
     return "", content
 
 
+# Images pasted into a note as text (`![](data:image/png;base64,...)`): megabytes of
+# characters that mean nothing to search or to an AI description.
+_DATA_URI = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]+")
+
+
+def strip_data_uris(text):
+    """Replace each embedded data: URI with a short placeholder; returns the text."""
+    return _DATA_URI.sub("data:[embedded]", text)
+
+
+def has_data_uris(text):
+    return bool(_DATA_URI.search(text))
+
+
 def write_if_unchanged(path, expected, new_content):
     """Write new_content only if the file still holds `expected` (as read
     earlier). Returns False, writing nothing, if someone edited it meanwhile.

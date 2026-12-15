@@ -162,6 +162,49 @@ def _hit_rank(hits, expect):
     return None
 
 
+def base_copy(db):
+    """The frozen copy a database belongs to: itself, or for <frozen>/variants/x.db, <frozen>/okf_brain.db."""
+    d = os.path.dirname(os.path.abspath(db))
+    if os.path.basename(d) == "variants":
+        return os.path.join(os.path.dirname(d), "okf_brain.db")
+    return os.path.abspath(db)
+
+
+def derive(frozen_db, name, transform):
+    """Copy a frozen index to <frozen>/variants/<name>.db and apply transform(conn) to the copy.
+    Index changes are benchmarked this way, on the same notes as the baseline."""
+    out = os.path.join(os.path.dirname(os.path.abspath(frozen_db)), "variants")
+    os.makedirs(out, exist_ok=True)
+    dest = os.path.join(out, name + ".db")
+    if os.path.exists(dest):
+        os.remove(dest)
+    src = sqlite3.connect(_ro_uri(frozen_db), uri=True)
+    dst = sqlite3.connect(dest)
+    try:
+        src.backup(dst)
+        transform(dst)
+        dst.commit()
+    finally:
+        src.close()
+        dst.close()
+    return dest
+
+
+def strip_images(conn):
+    """Variant: the index as okf_daemon builds it once data: URIs are skipped (queue 20)."""
+    import okf_common
+    rows = conn.execute("SELECT rowid, filepath, title, body FROM files_fts WHERE body LIKE '%;base64,%'").fetchall()
+    for rowid, path, title, body in rows:
+        conn.execute("DELETE FROM files_fts WHERE rowid = ?", (rowid,))
+        conn.execute("INSERT INTO files_fts (filepath, title, body) VALUES (?, ?, ?)",
+                     (path, title, okf_common.strip_data_uris(body)))
+    conn.execute("INSERT INTO files_fts(files_fts) VALUES ('optimize')")
+    return len(rows)
+
+
+TRANSFORMS = {"strip_images": strip_images}
+
+
 def run(db, queries, variant, include_held_out=False):
     if variant not in VARIANTS:
         raise BenchError("unknown variant %r (have: %s)" % (variant, ", ".join(sorted(VARIANTS))))
@@ -177,7 +220,8 @@ def run(db, queries, variant, include_held_out=False):
                          "top": [h["path"] for h in hits[:3]]})
     finally:
         conn.close()
-    return {"variant": variant, "db": os.path.abspath(db), "db_hash": file_hash(db),
+    return {"variant": variant, "db": os.path.abspath(db), "db_hash": file_hash(base_copy(db)),
+            "index": os.path.basename(db),
             "date": datetime.date.today().isoformat(), "held_out_included": include_held_out,
             "rows": rows, "metrics": metrics(rows)}
 
@@ -205,8 +249,8 @@ def metrics(rows):
 
 def report(result):
     m = result["metrics"]
-    lines = ["%s on %s (%s)" % (result["variant"], os.path.basename(os.path.dirname(result["db"])),
-                                result["db_hash"])]
+    lines = ["%s on %s, index %s (copy %s)" % (result["variant"], os.path.basename(os.path.dirname(result["db"])),
+                                              result.get("index", ""), result["db_hash"])]
 
     def line(label, s):
         if not s["n"]:
@@ -311,6 +355,10 @@ def main(argv=None):
     r.add_argument("--set", required=True)
     r.add_argument("--variant", default="ranked")
     r.add_argument("--held-out", action="store_true")
+    r.add_argument("--index", help="a variant index from derive (default: the frozen copy)")
+    d = sub.add_parser("derive")
+    d.add_argument("--dir", required=True, help="the frozen copy's folder")
+    d.add_argument("--transform", required=True, choices=sorted(TRANSFORMS))
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
@@ -327,16 +375,21 @@ def main(argv=None):
         if a.cmd == "freeze":
             print("frozen:", freeze(a.db, a.dir))
         elif a.cmd == "run":
-            db = os.path.join(a.dir, "okf_brain.db")
-            if not os.path.exists(db):
+            db = os.path.join(a.dir, "variants", a.index + ".db") if a.index else os.path.join(a.dir, "okf_brain.db")
+            if not a.index and not os.path.exists(db):
                 days = sorted(d for d in os.listdir(a.dir) if os.path.exists(os.path.join(a.dir, d, "okf_brain.db")))
                 if not days:
                     raise BenchError("no frozen copy in %s: run freeze first" % a.dir)
                 db = os.path.join(a.dir, days[-1], "okf_brain.db")
             result = run(db, load_set(a.set), a.variant, a.held_out)
-            name = "%s%s.json" % (a.variant, "_final" if a.held_out else "")
-            write_json(os.path.join(os.path.dirname(db), name), result)
+            name = "%s%s%s.json" % (a.variant, "__" + a.index if a.index else "", "_final" if a.held_out else "")
+            write_json(os.path.join(os.path.dirname(base_copy(db)), name), result)
             print(report(result))
+        elif a.cmd == "derive":
+            frozen = os.path.join(a.dir, "okf_brain.db")
+            n = []
+            dest = derive(frozen, a.transform, lambda conn: n.append(TRANSFORMS[a.transform](conn)))
+            print("derived %s (%s rows changed)" % (dest, n[0] if n else "?"))
         elif a.cmd == "compare":
             keep, reasons = compare(read_json(a.before), read_json(a.after))
             print(("KEEP" if keep else "REVERT") + "\n  " + "\n  ".join(reasons))

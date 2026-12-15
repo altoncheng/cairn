@@ -139,3 +139,19 @@ class Bench(unittest.TestCase):
         self.assertTrue(sb.spotcheck_passes(8, 10))
         self.assertFalse(sb.spotcheck_passes(7, 10))
         self.assertFalse(sb.spotcheck_passes(0, 0))
+
+    def test_derived_variant_compares_with_its_base(self):
+        conn = sqlite3.connect(self.db)
+        conn.execute("INSERT INTO files_fts VALUES ('Wiki/Pic.md', 'Pic', 'garden data:image/png;base64,QUJDRA== tomato')")
+        conn.commit()
+        conn.close()
+        base = sb.run(self.db, self.queries, "ranked")
+        dest = sb.derive(self.db, "strip_images", sb.strip_images)
+        self.assertEqual(sb.base_copy(dest), os.path.abspath(self.db))
+        body = sqlite3.connect(dest).execute("SELECT body FROM files_fts WHERE filepath='Wiki/Pic.md'").fetchone()[0]
+        self.assertNotIn("QUJDRA", body)
+        self.assertIn("tomato", body)
+        variant = sb.run(dest, self.queries, "ranked")
+        self.assertEqual(base["db_hash"], variant["db_hash"])
+        sb.compare(base, variant)  # same base copy: no error
+

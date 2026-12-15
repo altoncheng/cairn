@@ -17,7 +17,7 @@ import hashlib
 import datetime
 import sqlite3
 
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, strip_data_uris
 
 # Derived indexes live outside the vault (see okf_common.py).
 DB_FILE = os.path.join(DATA_DIR, 'okf_brain.db')
@@ -76,7 +76,7 @@ def main():
             # Refresh FTS row
             c.execute("DELETE FROM files_fts WHERE filepath = ?", (rel_path,))
             c.execute("INSERT INTO files_fts (filepath, title, body) VALUES (?, ?, ?)",
-                      (rel_path, title, body))
+                      (rel_path, title, strip_data_uris(body)))
             stats['fts_indexed'] += 1
             conn.commit()
 

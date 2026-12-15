@@ -29,7 +29,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, is_card_dir, cfg, rel  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, is_card_dir, cfg, rel, has_data_uris  # noqa: E402
 import okf_memory  # noqa: E402
 
 REPORT = os.path.join(rel(cfg("memory_dir")), "wiki_health.md")
@@ -98,7 +98,7 @@ def lint(vault=VAULT_PATH, today=None):
     files, notes = vault_files(vault)
     exists = resolver(files)
     linked = set()                              # lowercase names and paths that something links to
-    broken, unwritten, empty = [], {}, []
+    broken, unwritten, empty, embedded = [], {}, [], []
     for rel in notes:
         if rel in GENERATED or rel.endswith("/index.md"):
             continue
@@ -120,6 +120,8 @@ def lint(vault=VAULT_PATH, today=None):
                     unwritten[rel] = unwritten.get(rel, 0) + 1
         if rel.startswith("Wiki/") and is_empty(body):
             empty.append(rel)
+        if has_data_uris(text):
+            embedded.append(rel)
 
     def is_linked(rel):
         low = rel.lower()
@@ -130,7 +132,7 @@ def lint(vault=VAULT_PATH, today=None):
     stale = okf_memory.check_working_memory(vault, today)
     return {"date": today.isoformat(), "notes": len([n for n in notes if n.startswith("Wiki/")]),
             "broken": broken, "empty": empty,
-            "unwritten": sorted(unwritten.items(), key=lambda kv: -kv[1]), "orphans": orphans, "stale": stale}
+            "unwritten": sorted(unwritten.items(), key=lambda kv: -kv[1]), "orphans": orphans, "stale": stale, "embedded": embedded}
 
 
 def note_link(rel):
@@ -164,6 +166,9 @@ def render(r):
     out.append("")
     section("Empty notes", r["empty"], note_link,
             "Only headings or links. Fill in, merge into a parent, or delete.")
+    section("Images pasted as text", r.get("embedded", []), note_link,
+            "Images stored inside the note as base64 text: large to sync and slow to open. "
+            "Search skips them. To fix, save each as a file in the attachments folder and link it.")
     section("Stale memory sections", r["stale"], lambda s: "%s: %s" % (s[0], "; ".join(s[1][:2])),
             "In AI/Memory/working_memory.md. An agent refreshes these when its task touches them.")
     # Count only: the vault is organized by folders, so a note nothing

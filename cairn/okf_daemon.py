@@ -9,7 +9,7 @@ import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (VAULT_PATH, DATA_DIR, load_env, extract_frontmatter, write_if_unchanged,
+from okf_common import (VAULT_PATH, DATA_DIR, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -88,7 +88,8 @@ def init_db():
 def upsert_fts(c, rel_path, body):
     title = os.path.splitext(os.path.basename(rel_path))[0]
     c.execute("DELETE FROM files_fts WHERE filepath = ?", (rel_path,))
-    c.execute("INSERT INTO files_fts (filepath, title, body) VALUES (?, ?, ?)", (rel_path, title, body))
+    c.execute("INSERT INTO files_fts (filepath, title, body) VALUES (?, ?, ?)",
+              (rel_path, title, strip_data_uris(body)))
 
 def get_body_hash(text):
     return hashlib.md5(text.encode('utf-8')).hexdigest()
@@ -117,7 +118,7 @@ def generate_frontmatter(body):
         return None
     _ai_calls += 1
     # Truncate huge files: the first 10,000 chars are enough to describe them.
-    out = ask_claude(SYSTEM_PROMPT, "Document:\n\n" + body[:10000])
+    out = ask_claude(SYSTEM_PROMPT, "Document:\n\n" + strip_data_uris(body)[:10000])
     return _clean_yaml_output(out) if out else None
 
 def is_card_dir(dirpath):

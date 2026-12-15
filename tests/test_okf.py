@@ -409,6 +409,17 @@ class Daemon(Sandbox):
         self.assertTrue(os.path.exists(os.path.join(self.vault, "index.md")))
 
 
+    def test_data_uri_stripped(self):
+        blob = "iVBORw0KGgo" + "A" * 5000 + "=="
+        self.write("Wiki/pic.md", "# Garden\n\nTomatoes ![](data:image/png;base64,%s) zebra\n" % blob)
+        r = self.run_script("okf_daemon.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        body = self.db("SELECT body FROM files_fts WHERE filepath='Wiki/pic.md'")[0][0]
+        self.assertNotIn("AAAA", body)
+        self.assertIn("Tomatoes", body)
+        self.assertIn("zebra", body)
+        self.assertIn(blob, self.read("Wiki/pic.md"), "the note itself is never changed")
+
     def test_archived_and_repeat_cards_are_cards(self):
         self.write("Active/Tasks.base", "filters: {}\n")
         self.write("Active/Tasks/Archive/Old.md",
@@ -1033,6 +1044,12 @@ class WikiLint(Sandbox):
         self.assertEqual(r["unwritten"], [("Wiki/2-Areas/Hub.md", 1)])
         self.assertEqual(r["empty"], ["Wiki/3-Resources/Empty.md"])
         self.assertEqual(r["orphans"], ["Wiki/2-Areas/Lost.md"])
+
+    def test_pasted_images_listed(self):
+        self.write("Wiki/3-Resources/Pics.md", "# Pics\n\n![](data:image/png;base64,iVBORw0KGgoAAAA==)\n")
+        r = self.l.lint(self.vault, datetime.date(2026, 12, 9))
+        self.assertEqual(r["embedded"], ["Wiki/3-Resources/Pics.md"])
+        self.assertIn("## Images pasted as text (1)", self.l.render(r))
 
     def test_report_is_a_tick_list_and_now_md_shows_counts(self):
         r = self.l.lint(self.vault, datetime.date(2026, 12, 9))
