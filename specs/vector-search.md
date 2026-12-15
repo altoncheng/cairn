@@ -1,6 +1,6 @@
 # Spec: Vector search blended with keyword search
 
-- **Status:** Agreed 2026-12-15; built; passes the keep rule on tuning queries with 8 results; the fresh held-out check is still to run (§ Results)
+- **Status:** Adopted 2026-12-15 by the keep rule (tuning hit@3 +4, fresh held-out unchanged, tokens +7%); rollout to the owner's vault awaits his approval
 - **Date:** 2026-12-15
 - **Serves:** journey 2 (ask the AI about your own notes and get a grounded answer); queue 21
 - **Door:** one-way for the new dependency rule (I12), the vector store's format and the config key; two-way for the blend's weights and the chunk size, which the test set judges
@@ -166,7 +166,11 @@ Weight grid (`search_bench.py grid`), hit@3 / hit@1: every pair scored 15–17 /
 
 Hits rise by 4 (the rule needs 2). The tokens rose because the blend always fills 10 results, where keyword search averaged 7.3 (an AND query often matches few notes); per result the cost is the same (about 90 tokens). The 12-word snippet is adopted, and the owner chose 8 results by default with a "more notes match" line pointing at `--limit`.
 
-**With both (and the hint line counted for both):** keyword 13 hit@3, 641 tokens; blend 17 hit@3, 9 hit@1, 685 tokens (+7%): **keep** on tuning queries. The fresh held-out check (§6) hasn't run: the new queries aren't made yet.
+**With both (and the hint line counted for both):** keyword 13 hit@3, 641 tokens; blend 17 hit@3, 9 hit@1, 685 tokens (+7%): **keep** on tuning queries.
+
+**Fresh held-out check (2026-12-15, scored once):** the labeling agent labeled 8 of 42 fresh candidates (most board cards were chores or had no note beyond the card). The owner waived his spot check; a second fresh agent checked the labels instead and agreed with 4 of 8, under the 80% bar. Its three corrections were verified (each note is in the frozen index and holds the query's text) and adopted; v03 was dropped (only its own card holds it). On the remaining 7 (`held_out: "v2"`; 4 words, 2 section, 1 wording), keyword and blend rank every query identically: hit@3 3 of 7, hit@1 2. The old held-out 9: hit@3 3 and 3. **Verdict: keep** (tuning +4; held-out may fall by 1 and didn't fall). The fresh set shows no gain either: it has one `wording` query, where the tuning gains came from, and 7 queries can't show a difference of the size seen in tuning. `compare` listed one exact lookup that fell out of the top 3: a08 (`FAIR OR "three lines" OR COSO OR "risk appetite"`), 1st → 4th.
+
+**Lesson for the next test set:** board cards make poor queries (most have no wiki home), and the first labeler's labels needed checking. The owner's own questions labeled best.
 
 ## Open questions
 
