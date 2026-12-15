@@ -23,7 +23,7 @@ One system where the notes, the agent's instructions and the owner's tasks and g
 
 That the system gives better answers than an agent with the same notes and its own built-in memory, by enough to be worth the setup (a plugin, scheduled jobs, a hook). Kind: value.
 
-How it's tested: the evaluation runs the same questions with the full system, with built-in memory only, and with notes only, scored against an answer key. First pass: 9 of 13 correct with the system, 7 with built-in memory, 5 with notes only (one run per task; more runs to come).
+How it's tested: the evaluation runs the same questions with the full system, with built-in memory only, and with notes only, scored against an answer key. First pass: 9 of 13 correct with the system, 7 with built-in memory, 5 with notes only (one run per task). Repeated run (2026-12-14, 3 runs per task, 18 tasks): 13.0 with the system, 8.7 with built-in memory, 11.8 with notes only; a clear gain over built-in memory, but none on the 5 held-out tasks. See [`evaluation.md`](evaluation.md).
 
 Second assumption, for other users: that a new user can get from clone to a working daily loop without help. Kind: feasibility.
 

@@ -14,6 +14,8 @@ Show that the system beats an agent with the same notes and its own built-in mem
 
 **Done when:** the repeated evaluation shows a clear gain over built-in memory, or Cairn is cut down to the parts that did help, as the brief's kill criteria say.
 
+**Evaluation result (2026-12-14):** a clear gain over built-in memory, so Cairn isn't cut; no gain on the held-out tasks, so the next run needs fresh ones. Its lessons became queue 13, 14, 17, 18 and 19, which finish this milestone. See [`evaluation.md`](evaluation.md).
+
 ## Milestone 2: Used every day
 
 Cairn is what the owner's own vault actually runs, so every daily use tests it.

@@ -1,6 +1,6 @@
 # Spec: Evaluation, repeated and published
 
-- **Status:** Implemented 2026-12-12 (harness built and tested; not yet run). Agreed 2026-12-12; briefing measure and run frequency added the same day at the owner's request
+- **Status:** Run and published 2026-12-14 ([`docs/evaluation.md`](../docs/evaluation.md)). Implemented 2026-12-12. Agreed 2026-12-12; briefing measure and run frequency added the same day at the owner's request
 - **Date:** 2026-12-12
 - **Serves:** the riskiest assumption in `docs/brief.md` (value): that the system gives better answers than an agent with the same notes and its own built-in memory, by enough to be worth the setup
 - **Door:** two-way for the harness; the published `docs/evaluation.md` is the claim the README makes, so its method is fixed before any run (below) and not tuned afterwards
