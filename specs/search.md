@@ -39,7 +39,7 @@ Freshness (a note written since the last index run) isn't a test-set kind: it's 
 
 **The scorer** (`eval/search_bench.py`): runs every query through `okf_search.search` against the real index, read-only, and reports hit@1, hit@3 and mean reciprocal rank, overall, per kind, and tuning vs held-out. It also reports the size of the result text in tokens (characters ÷ 4), since a hit buried in a long answer still costs the agent. It prints counts, not just rates ("31 of 64"), because the samples are small. Results are saved, dated, beside the test set, so each change is compared with the last.
 
-**Baselines, recorded before anything changes:** the old unranked command, and `okf_search.py` as of commit `80e2329`.
+**Baselines, recorded before anything changes:** the old unranked command, and `okf_search.py` as recorded on 2026-12-14 (after it learned to cut plain-language queries to their distinctive words: searching every word of a long card took up to 65 seconds). First reading, 44 queries (35 tuning, 9 held out): old command hit@3 4 of 35; ranked 14 of 35, held out 3 of 9. Labels: 39 by the labeling agent (owner agreed with 10 of 10 checked), 5 by the owner.
 
 **Rule for every later step,** fixed before any step is tried: a change is kept only if, on the frozen index,
 - hit@3 on the tuning queries rises by at least 2 queries;

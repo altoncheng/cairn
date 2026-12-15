@@ -1109,7 +1109,20 @@ class Search(unittest.TestCase):
     def test_title_match_ranks_first(self):
         paths, how, _ = self.paths("vendor risk")
         self.assertEqual(paths[0], "Wiki/3-Resources/Vendor Risk.md")
+        self.assertEqual(how, "all words")
+        paths, how, _ = self.paths("vendor OR zebra")
         self.assertEqual(how, "as given")
+        self.assertTrue(paths)
+
+    def test_plain_query_drops_filler_and_caps(self):
+        self.assertEqual(self.s._plain_words("Where do I find the vendor risk notes, the vendor ones?"),
+                         ["find", "vendor", "risk", "notes", "ones"])
+        long_q = " ".join("word%02d" % i for i in range(20)) + " extraordinarily"
+        words = self.s._plain_words(long_q)
+        self.assertEqual(len(words), self.s.MAX_WORDS)
+        self.assertIn("extraordinarily", words)
+        paths, how, _ = self.paths("How do I assess a vendor?")
+        self.assertEqual(paths[0], "Wiki/3-Resources/Vendor Risk.md")
 
     def test_archives_left_out_unless_asked(self):
         paths, _, _ = self.paths("vendor risk")
