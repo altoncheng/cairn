@@ -13,6 +13,7 @@ from okf_common import (VAULT_PATH, DATA_DIR, load_env, extract_frontmatter, wri
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
+import okf_vectors
 
 load_env()
 
@@ -515,7 +516,11 @@ def main():
 
     try:
         stale = okf_memory.write_now()
-        health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status())
+        try:
+            vectors = okf_vectors.health(DB_FILE)
+        except Exception as e:  # never let the optional part break the health line
+            vectors = "vectors check failed (%s)" % type(e).__name__
+        health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status(), vectors)
     except Exception as e:
         print(f"  now.md failed: {e}")
         health = f"> health: now.md failed ({type(e).__name__}) · descriptions {ai_mode()}"

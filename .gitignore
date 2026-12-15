@@ -19,6 +19,7 @@
 !docs/*.md
 !cairn/*.py
 !tests/*.py
+!tests/fixtures/embed_reference.json
 !templates/**
 !example-vault/**
 

@@ -476,8 +476,8 @@ def write_now(vault=VAULT_PATH, today=None):
     return stale
 
 
-def health_line(stale, ai_mode, sync=None):
-    """One line for the top of log.md, read by agents at boot."""
+def health_line(stale, ai_mode, sync=None, vectors=""):
+    """One line for the top of log.md, read by agents at boot. vectors: okf_vectors.health()."""
     if stale:
         memory = "%d stale (%s)" % (len(stale), "; ".join(t for t, _ in stale))
     else:
@@ -486,6 +486,8 @@ def health_line(stale, ai_mode, sync=None):
     if sync is not None:
         problems = len(sync.get("warnings") or []) + bool(sync.get("identical_twins"))
         line += " · sync " + ("PROBLEM, see now.md" if problems else "ok")
+    if vectors:
+        line += " · " + vectors
     return line + " · snapshot AI/Memory/now.md"
 
 

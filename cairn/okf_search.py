@@ -9,7 +9,11 @@ Archives are left out unless --all. A plain query is cut to its distinctive word
 (no filler words, at most 12); they're ANDed, and if that finds nothing, ORed, and the
 output says so. A query with FTS5 syntax (OR, NOT, "exact phrase", prefix*) runs as given.
 
-Reads <data dir>/okf_brain.db, built by okf_daemon.py. Never writes.
+With the optional vector store (okf_vectors.py, specs/vector-search.md), keyword and
+vector rankings are blended: a query with search syntax leans on keywords, a plain question
+on vectors. The first line says which ran; without the store it's keyword search as before.
+
+Reads <data dir>/okf_brain.db, built by okf_daemon.py, and okf_vectors.db. Never writes.
 """
 import argparse
 import datetime
@@ -100,11 +104,158 @@ def _plain_words(query):
     return words
 
 
-def search(conn, query, limit=10, include_archives=False, parts=None):
+def search(conn, query, limit=10, include_archives=False, parts=None, vectors=None,
+           weights=None, info=None):
     """Returns (hits, how): how is "as given", "all words" or "any word".
 
     A query with search syntax (quotes, brackets, *, AND/OR/NOT) runs as given. A plain
-    one runs as its distinctive words (see _plain_words), all of them, then any of them."""
+    one runs as its distinctive words (see _plain_words), all of them, then any of them.
+
+    vectors: a path to a vector store (okf_vectors.py) to blend in, or None for keyword
+    only. weights: {"syntax": (kw, vec), "plain": (kw, vec)}, default WEIGHTS. info, if a
+    dict, is filled with "mode" ("keyword + vector" or "keyword only"), "reason", "kind"."""
+    info = info if info is not None else {}
+    info.update({"mode": "keyword only", "reason": "vectors not asked for" if vectors is None else ""})
+    if vectors is None:
+        return _keyword(conn, query, limit, include_archives, parts)
+    vs = VectorSearch.open(vectors, conn)
+    if vs.reason:
+        info["reason"] = vs.reason
+        return _keyword(conn, query, limit, include_archives, parts)
+    kw_hits, how = _keyword(conn, query, POOL, include_archives, parts)
+    kind = "syntax" if how == "as given" and _SYNTAX.search(query) else "plain"
+    w_kw, w_vec = (weights or WEIGHTS)[kind]
+    vec_ranked = vs.rank(query, conn, include_archives, parts) if w_vec else []
+    score = {}
+    for w, ranking in ((w_kw, [h["path"] for h in kw_hits]), (w_vec, [p for p, _ in vec_ranked])):
+        if not w:
+            continue
+        for r, path in enumerate(ranking, 1):
+            score[path] = score.get(path, 0.0) + float(w) / (RRF_K + r)
+    by_path = {h["path"]: h for h in kw_hits}
+    heads = dict(vec_ranked)
+    hits = []
+    for path in sorted(score, key=lambda p: -score[p])[:limit]:
+        h = by_path.get(path)
+        if h is None:
+            h = _hit_from_files(conn, path, heads.get(path, ""))
+        hits.append(h)
+    info.update({"mode": "keyword + vector", "reason": "", "kind": kind})
+    return hits, how
+
+
+POOL = 50
+RRF_K = 60
+WEIGHTS = {"syntax": (2, 1), "plain": (1, 2)}  # pre-registered (specs/vector-search.md §4)
+STALE_DAYS = 7
+_VECTOR_STRIP = re.compile(r'["()*]|\b(?:AND|OR|NOT|NEAR)\b')
+
+
+def _hit_from_files(conn, path, snippet):
+    desc = typ = lu_v = mt_v = None
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone():
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(files)")}
+        m = conn.execute("SELECT %s FROM files WHERE filepath = ?" % ", ".join(
+            c if c in cols else "NULL" for c in ("description", "type", "last_updated", "mtime")),
+            (path,)).fetchone()
+        if m:
+            desc, typ, lu_v, mt_v = m
+    return {"path": path, "date": _note_date(lu_v, mt_v), "type": typ or "",
+            "description": desc or "", "snippet": snippet or ""}
+
+
+def vector_query(query):
+    """The query as the vector side sees it: no quotes, brackets, * or operators."""
+    return " ".join(_VECTOR_STRIP.sub(" ", query).split())
+
+
+class VectorSearch(object):
+    """A loaded vector store, or a reason it can't be used (`reason` non-empty)."""
+    _cache = {}
+    embedder_factory = None  # tests swap in a stub embedder
+
+    def __init__(self, reason="", paths=None, hashes=None, heads=None, matrix=None, embedder=None):
+        self.reason, self.paths, self.hashes, self.heads = reason, paths, hashes, heads
+        self.matrix, self.embedder = matrix, embedder
+
+    @classmethod
+    def open(cls, store, conn=None, index_mtime=None):
+        try:
+            import okf_embed
+            import okf_vectors
+        except ImportError as e:  # pragma: no cover - both ship with Cairn
+            return cls("cannot import %s" % e)
+        if not os.path.exists(store):
+            return cls("no vector store at %s" % store)
+        if cls.embedder_factory is None:
+            why = okf_embed.missing()
+            if why:
+                return cls(why)
+        key = (os.path.abspath(store), os.path.getmtime(store))
+        if key in cls._cache:
+            return cls._cache[key]
+        import numpy as np
+        c = sqlite3.connect(pathlib.Path(os.path.abspath(store)).as_uri() + "?mode=ro", uri=True)
+        try:
+            meta = dict(c.execute("SELECT key, value FROM meta"))
+            rows = c.execute("SELECT filepath, content_hash, head, vec FROM chunks").fetchall()
+        except sqlite3.OperationalError as e:
+            return cls("vector store unreadable (%s)" % e)
+        finally:
+            c.close()
+        if (meta.get("model") != okf_embed.MODEL_NAME or meta.get("chunk_words") != str(okf_vectors.CHUNK_WORDS)
+                or (cls.embedder_factory is None and meta.get("model_sha256") != okf_embed.FILE_SHA256["model.onnx"])):
+            return cls("vector store is from another model or chunk size; run okf_vectors.py --rebuild")
+        built = float(meta.get("built_epoch") or 0)
+        if index_mtime is None and conn is not None:
+            row = conn.execute("PRAGMA database_list").fetchone()
+            index_mtime = os.path.getmtime(row[2]) if row and row[2] and os.path.exists(row[2]) else None
+        if index_mtime and index_mtime - built > STALE_DAYS * 86400:
+            return cls("vector store is %d days behind the index; run okf_vectors.py"
+                       % ((index_mtime - built) // 86400))
+        if not rows:
+            return cls("vector store is empty")
+        matrix = np.frombuffer(b"".join(r[3] for r in rows), dtype=np.float32).reshape(len(rows), -1)
+        embedder = cls.embedder_factory() if cls.embedder_factory else okf_embed.Embedder()
+        vs = cls("", [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], matrix, embedder)
+        cls._cache = {key: vs}
+        return vs
+
+    def rank(self, query, conn, include_archives=False, parts=None, pool=POOL):
+        """[(path, head)] best first: a note scores its best chunk. Notes gone from the index,
+        or changed since they were embedded, are left out (keyword search still finds them)."""
+        np = __import__("numpy")
+        text = vector_query(query)
+        if not text:
+            return []
+        q = self.embedder.embed([text])[0]
+        sims = self.matrix @ q
+        current = _current_hashes(conn)
+        out, seen = [], set()
+        for i in np.argsort(-sims):
+            path = self.paths[i]
+            if path in seen:
+                continue
+            seen.add(path)
+            if current is not None and current.get(path, None) != self.hashes[i]:
+                continue
+            if not include_archives and is_archived(path, parts):
+                continue
+            out.append((path, self.heads[i]))
+            if len(out) >= pool:
+                break
+        return out
+
+
+def _current_hashes(conn):
+    """{path: content_hash} of the index, or None if it has no files table (then only
+    files_fts paths are checked)."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone():
+        return {p: h or "" for p, h in conn.execute("SELECT filepath, content_hash FROM files")}
+    return None
+
+
+def _keyword(conn, query, limit, include_archives, parts):
     if _SYNTAX.search(query):
         try:
             return _run(conn, query, limit, include_archives, parts), "as given"
@@ -145,16 +296,36 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="include archives")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--db", default=DB_FILE)
+    ap.add_argument("--no-vectors", action="store_true", help="keyword search only")
     a = ap.parse_args(argv)
     if not os.path.exists(a.db):
         sys.exit("no index at %s: run okf_daemon.py first" % a.db)
+    import okf_vectors
+    store = okf_vectors.store_for(a.db)
+    if a.no_vectors:
+        store, why = None, "--no-vectors"
+    elif okf_vectors.vectors_setting() == "off":
+        store, why = None, "vectors are off in config"
+    else:
+        why = ""
     conn = sqlite3.connect(pathlib.Path(os.path.abspath(a.db)).as_uri() + "?mode=ro", uri=True)
+    info = {}
     try:
-        hits, how = search(conn, a.query, a.limit, a.all)
+        hits, how = search(conn, a.query, a.limit, a.all, vectors=store, info=info)
     finally:
         conn.close()
-    print(json.dumps({"how": how, "hits": hits}, ensure_ascii=False, indent=1) if a.json
-          else format_hits(hits, how))
+    reason = why or info.get("reason", "")
+    if a.json:
+        print(json.dumps({"how": how, "mode": info["mode"], "reason": reason, "hits": hits},
+                         ensure_ascii=False, indent=1))
+        return
+    # A user who never set vectors up (no store, or off) sees no vector messages at all.
+    quiet = store is None and not a.no_vectors or (store and not os.path.exists(store))
+    if info["mode"] == "keyword + vector":
+        print("(keyword + vector)")
+    elif not quiet:
+        print("(keyword only: %s)" % reason)
+    print(format_hits(hits, how))
 
 
 if __name__ == "__main__":

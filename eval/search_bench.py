@@ -32,6 +32,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "cairn"))
 import okf_search  # noqa: E402
+import okf_vectors  # noqa: E402
 
 SEED = 12345
 KINDS = ("words", "wording", "section", "current")
@@ -112,17 +113,19 @@ def load_set(path):
     return queries
 
 
-def split(queries, seed=SEED, share=0.2):
-    """Mark a random fifth of each kind held out (at least one per kind). Deterministic."""
+def split(queries, seed=SEED, share=0.2, tag=True):
+    """Mark a random fifth of each kind held out (at least one per kind), as `tag` (True, or
+    a name such as "v2" for a fresh set). Only queries with no `held_out` flag yet are
+    touched, so adding queries never reshuffles ones already split. Deterministic."""
     rng = random.Random(seed)
     for kind in KINDS:
-        ids = sorted(q["id"] for q in queries if q["kind"] == kind)
+        new = [q for q in queries if q["kind"] == kind and "held_out" not in q]
+        ids = sorted(q["id"] for q in new)
         rng.shuffle(ids)
         n = max(1, int(round(len(ids) * share))) if ids else 0
         held = set(ids[:n])
-        for q in queries:
-            if q["kind"] == kind:
-                q["held_out"] = q["id"] in held
+        for q in new:
+            q["held_out"] = tag if q["id"] in held else False
     return queries
 
 
@@ -145,7 +148,28 @@ def _ranked_search(conn, query, limit=TOP):
     return hits, okf_search.format_hits(hits, how)
 
 
-VARIANTS = {"old": _old_search, "ranked": _ranked_search}
+class _Blend(object):
+    """Keyword + vector search with the vector store that belongs to the database being run
+    (set by run()). A run that falls back to keyword only is an error, not a score."""
+    store = None
+
+    def __init__(self, weights=None):
+        self.weights = weights
+
+    def __call__(self, conn, query, limit=TOP):
+        info = {}
+        hits, how = okf_search.search(conn, query, limit=limit, vectors=_Blend.store,
+                                      weights=self.weights, info=info)
+        if info["mode"] != "keyword + vector":
+            raise BenchError("blend fell back to keyword only: %s" % info["reason"])
+        return hits, okf_search.format_hits(hits, how)
+
+
+VARIANTS = {"old": _old_search, "ranked": _ranked_search, "blend": _Blend()}
+
+# The weight grid fixed before tuning (specs/vector-search.md §4); the default is WEIGHTS.
+GRID_SYNTAX = [(1, 1), (2, 1), (3, 1), (1, 0)]
+GRID_PLAIN = [(1, 1), (1, 2), (1, 3)]
 
 
 def _hit_rank(hits, expect):
@@ -208,6 +232,7 @@ TRANSFORMS = {"strip_images": strip_images}
 def run(db, queries, variant, include_held_out=False):
     if variant not in VARIANTS:
         raise BenchError("unknown variant %r (have: %s)" % (variant, ", ".join(sorted(VARIANTS))))
+    _Blend.store = okf_vectors.store_for(db)
     conn = sqlite3.connect(_ro_uri(db), uri=True)
     rows = []
     try:
@@ -215,7 +240,8 @@ def run(db, queries, variant, include_held_out=False):
             if q.get("held_out") and not include_held_out:
                 continue
             hits, text = VARIANTS[variant](conn, q["query"])
-            rows.append({"id": q["id"], "kind": q["kind"], "held_out": bool(q.get("held_out")),
+            rows.append({"id": q["id"], "kind": q["kind"], "held_out": q.get("held_out") or False,
+                         "phrase": '"' in q["query"],
                          "rank": _hit_rank(hits, q["expect"]), "tokens": len(text) // 4,
                          "top": [h["path"] for h in hits[:3]]})
     finally:
@@ -239,7 +265,9 @@ def _summary(rows):
 def metrics(rows):
     out = {"tuning": _summary([r for r in rows if not r["held_out"]]),
            "held_out": _summary([r for r in rows if r["held_out"]]),
-           "kinds": {}}
+           "held_out_by_tag": {}, "kinds": {}}
+    for tag in sorted({str(r["held_out"]) for r in rows if r["held_out"]}):
+        out["held_out_by_tag"][tag] = _summary([r for r in rows if r["held_out"] and str(r["held_out"]) == tag])
     for kind in KINDS:
         kr = [r for r in rows if r["kind"] == kind and not r["held_out"]]
         if kr:
@@ -267,8 +295,17 @@ def report(result):
 
 # ---------- the keep rule ----------
 
-def compare(before, after):
-    """Apply the keep rule fixed in specs/search.md. Returns (keep, reasons)."""
+def lost_phrases(before, after):
+    """Ids of quoted-phrase queries the baseline had in its top 3 and the variant doesn't."""
+    a_rank = {r["id"]: r["rank"] for r in after.get("rows", [])}
+    return [r["id"] for r in before.get("rows", [])
+            if r.get("phrase") and r["rank"] and r["rank"] <= 3
+            and not (a_rank.get(r["id"]) and a_rank[r["id"]] <= 3)]
+
+
+def compare(before, after, held_tag=None):
+    """Apply the keep rule fixed in specs/search.md. Returns (keep, reasons). held_tag
+    checks only held-out queries with that tag (e.g. "v2", a fresh set)."""
     if before["db_hash"] != after["db_hash"]:
         raise BenchError("scored on different index copies (%s vs %s): compare on one frozen copy"
                          % (before["db_hash"], after["db_hash"]))
@@ -279,15 +316,55 @@ def compare(before, after):
     reasons.append("tuning hit@3 %+d (need +%d)" % (gain, KEEP_TUNING_GAIN))
     ok_held = True
     if before["held_out_included"] and after["held_out_included"]:
-        loss = b["held_out"]["hit3"] - a["held_out"]["hit3"]
+        bh = b["held_out"] if held_tag is None else b.get("held_out_by_tag", {}).get(held_tag)
+        ah = a["held_out"] if held_tag is None else a.get("held_out_by_tag", {}).get(held_tag)
+        if not bh or not ah:
+            raise BenchError("no held-out queries tagged %r in both results" % held_tag)
+        loss = bh["hit3"] - ah["hit3"]
         ok_held = loss <= KEEP_HELD_OUT_LOSS
-        reasons.append("held-out hit@3 %+d (may fall by %d)" % (-loss, KEEP_HELD_OUT_LOSS))
+        reasons.append("held-out%s hit@3 %+d (may fall by %d)"
+                       % (" " + held_tag if held_tag else "", -loss, KEEP_HELD_OUT_LOSS))
     else:
         reasons.append("held out not checked (run both with --held-out at the end of a step)")
     bt, at = b["tuning"]["tokens"] or 0, a["tuning"]["tokens"] or 0
     ok_tokens = bt == 0 or at <= bt * (1 + KEEP_TOKEN_RISE)
     reasons.append("result tokens %.0f -> %.0f (may rise %d%%)" % (bt, at, KEEP_TOKEN_RISE * 100))
+    lost = lost_phrases(before, after)
+    if lost:
+        reasons.append("exact lookups lost from the top 3 (reported, not a gate): " + ", ".join(lost))
     return ok_gain and ok_held and ok_tokens, reasons
+
+
+def grid(db, queries):
+    """Score every weight pair in the grid on the tuning queries. Returns
+    {"default": ..., "pairs": [{"syntax", "plain", "metrics"}], "best": ..., "adopt": ...}:
+    another pair replaces the default only if it beats it by KEEP_TUNING_GAIN at hit@3."""
+    pairs = []
+    for sw in GRID_SYNTAX:
+        for pw in GRID_PLAIN:
+            VARIANTS["_grid"] = _Blend({"syntax": sw, "plain": pw})
+            try:
+                res = run(db, queries, "_grid")
+            finally:
+                VARIANTS.pop("_grid", None)
+            pairs.append({"syntax": list(sw), "plain": list(pw), "metrics": res["metrics"]["tuning"]})
+    default = [p for p in pairs if tuple(p["syntax"]) == okf_search.WEIGHTS["syntax"]
+               and tuple(p["plain"]) == okf_search.WEIGHTS["plain"]][0]
+    best = max(pairs, key=lambda p: (p["metrics"]["hit3"], p["metrics"]["mrr"] or 0))
+    adopt = best if best["metrics"]["hit3"] - default["metrics"]["hit3"] >= KEEP_TUNING_GAIN else default
+    return {"db_hash": file_hash(base_copy(db)), "index": os.path.basename(db),
+            "date": datetime.date.today().isoformat(), "default": default, "best": best,
+            "adopt": adopt, "pairs": pairs}
+
+
+def build_vectors(db, log=print):
+    """Build the vector store for a frozen or derived copy, if the libraries and model are here."""
+    import okf_embed
+    why = okf_embed.missing()
+    if why:
+        log("no vectors for %s: %s" % (os.path.basename(db), why))
+        return None
+    return okf_vectors.build(db, okf_vectors.store_for(db), log=log)
 
 
 # ---------- building the set ----------
@@ -350,6 +427,7 @@ def main(argv=None):
     f = sub.add_parser("freeze")
     f.add_argument("--dir", required=True)
     f.add_argument("--db", default=okf_search.DB_FILE)
+    f.add_argument("--no-vectors", action="store_true", help="don't build a vector store for the copy")
     r = sub.add_parser("run")
     r.add_argument("--dir", required=True, help="the frozen copy's folder, or the bench dir (latest copy)")
     r.add_argument("--set", required=True)
@@ -359,11 +437,18 @@ def main(argv=None):
     d = sub.add_parser("derive")
     d.add_argument("--dir", required=True, help="the frozen copy's folder")
     d.add_argument("--transform", required=True, choices=sorted(TRANSFORMS))
+    d.add_argument("--no-vectors", action="store_true")
+    g = sub.add_parser("grid", help="score every blend weight pair on the tuning queries")
+    g.add_argument("--dir", required=True)
+    g.add_argument("--set", required=True)
+    g.add_argument("--index")
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
+    c.add_argument("--held-tag", help="check only held-out queries with this tag, e.g. v2")
     s = sub.add_parser("split")
     s.add_argument("--set", required=True)
+    s.add_argument("--tag", default=None, help="held-out tag for new queries (default true)")
     q = sub.add_parser("queries")
     q.add_argument("--projects", default=os.path.expanduser("~/.claude/projects"))
     q.add_argument("--out", required=True)
@@ -373,7 +458,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.cmd == "freeze":
-            print("frozen:", freeze(a.db, a.dir))
+            dest = freeze(a.db, a.dir)
+            print("frozen:", dest)
+            if not a.no_vectors:
+                build_vectors(dest)
         elif a.cmd == "run":
             db = os.path.join(a.dir, "variants", a.index + ".db") if a.index else os.path.join(a.dir, "okf_brain.db")
             if not a.index and not os.path.exists(db):
@@ -390,14 +478,25 @@ def main(argv=None):
             n = []
             dest = derive(frozen, a.transform, lambda conn: n.append(TRANSFORMS[a.transform](conn)))
             print("derived %s (%s rows changed)" % (dest, n[0] if n else "?"))
+            if not a.no_vectors:
+                build_vectors(dest)
+        elif a.cmd == "grid":
+            db = os.path.join(a.dir, "variants", a.index + ".db") if a.index else os.path.join(a.dir, "okf_brain.db")
+            g = grid(db, load_set(a.set))
+            write_json(os.path.join(a.dir, "grid%s.json" % ("__" + a.index if a.index else "")), g)
+            for p in g["pairs"]:
+                m = p["metrics"]
+                print("syntax %d:%d  plain %d:%d   hit@1 %d  hit@3 %d  MRR %.3f" % (
+                    tuple(p["syntax"]) + tuple(p["plain"]) + (m["hit1"], m["hit3"], m["mrr"] or 0)))
+            print("adopt syntax %d:%d, plain %d:%d" % tuple(g["adopt"]["syntax"] + g["adopt"]["plain"]))
         elif a.cmd == "compare":
-            keep, reasons = compare(read_json(a.before), read_json(a.after))
+            keep, reasons = compare(read_json(a.before), read_json(a.after), a.held_tag)
             print(("KEEP" if keep else "REVERT") + "\n  " + "\n  ".join(reasons))
         elif a.cmd == "split":
             data = read_json(a.set)
             queries = data["queries"] if isinstance(data, dict) else data
             load_set(a.set)
-            split(queries)
+            split(queries, tag=a.tag or True)
             write_json(a.set, data)
             print("held out: %d of %d" % (sum(1 for x in queries if x["held_out"]), len(queries)))
         elif a.cmd == "queries":

@@ -10,6 +10,14 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "eval"))
 import search_bench as sb  # noqa: E402
+import okf_embed  # noqa: E402
+import okf_search  # noqa: E402
+import okf_vectors  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 
 def make_db(path):
@@ -154,4 +162,96 @@ class Bench(unittest.TestCase):
         variant = sb.run(dest, self.queries, "ranked")
         self.assertEqual(base["db_hash"], variant["db_hash"])
         sb.compare(base, variant)  # same base copy: no error
+
+    def test_split_keeps_existing_flags(self):
+        qs = [{"id": "w%d" % i, "query": "x", "expect": ["a"], "kind": "words"} for i in range(10)]
+        sb.split(qs)
+        before = {q["id"]: q["held_out"] for q in qs}
+        qs += [{"id": "n%d" % i, "query": "x", "expect": ["a"], "kind": "words"} for i in range(10)]
+        sb.split(qs, tag="v2")
+        self.assertEqual({q["id"]: q["held_out"] for q in qs if q["id"] in before}, before)
+        self.assertEqual(sum(1 for q in qs if q["held_out"] == "v2"), 2)
+        self.assertTrue(all(q["held_out"] in (False, "v2") for q in qs if q["id"].startswith("n")))
+
+    def test_compare_lists_lost_phrases(self):
+        self.queries.append({"id": "q6", "query": '"vendor risk"', "expect": ["Wiki/Vendor Risk.md"],
+                             "kind": "words", "source": "agent"})
+        base = sb.run(self.db, self.queries, "ranked")
+        after = json.loads(json.dumps(base))
+        for r in after["rows"]:
+            if r["id"] == "q6":
+                r["rank"] = None
+        _, reasons = sb.compare(base, after)
+        self.assertIn("exact lookups lost from the top 3 (reported, not a gate): q6", reasons)
+        self.assertEqual(sb.lost_phrases(base, base), [])
+
+    def test_held_tag(self):
+        self.queries[0]["held_out"] = True
+        self.queries[1]["held_out"] = "v2"
+        res = sb.run(self.db, self.queries, "ranked", include_held_out=True)
+        self.assertEqual(res["metrics"]["held_out_by_tag"]["v2"]["n"], 1)
+        _, reasons = sb.compare(res, res, held_tag="v2")
+        self.assertTrue(any(r.startswith("held-out v2 hit@3") for r in reasons))
+        with self.assertRaises(sb.BenchError):
+            sb.compare(res, res, held_tag="v3")
+
+    def test_blend_run_refuses_keyword_only(self):
+        with self.assertRaises(sb.BenchError) as cm:
+            sb.run(self.db, self.queries, "blend")
+        self.assertIn("fell back to keyword only", str(cm.exception))
+
+
+@unittest.skipIf(np is None, "needs numpy")
+class BenchVectors(unittest.TestCase):
+    def setUp(self):
+        import test_vectors
+        self.tv = test_vectors
+        self.dir = tempfile.mkdtemp()
+        self.db = os.path.join(self.dir, "okf_brain.db")
+        make_db(self.db)
+        conn = sqlite3.connect(self.db)
+        conn.execute("ALTER TABLE files ADD COLUMN content_hash TEXT")
+        conn.commit()
+        conn.close()
+        okf_search.VectorSearch.embedder_factory = test_vectors.StubEmbedder
+        okf_search.VectorSearch._cache = {}
+        self.queries = [dict(q) for q in QUERIES]
+
+    def tearDown(self):
+        okf_search.VectorSearch.embedder_factory = None
+        okf_search.VectorSearch._cache = {}
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_freeze_builds_vectors(self):
+        live = os.path.join(self.dir, "live.db")
+        shutil.copyfile(self.db, live)
+        dest = sb.freeze(live, os.path.join(self.dir, "bench"))
+        saved = okf_embed.missing
+        okf_embed.missing = lambda folder=None: ""
+        try:
+            okf_vectors.build(dest, okf_vectors.store_for(dest), embedder=self.tv.StubEmbedder(),
+                              log=lambda *a: None)
+        finally:
+            okf_embed.missing = saved
+        self.assertTrue(os.path.exists(okf_vectors.store_for(dest)))
+        res = sb.run(dest, self.queries, "blend")
+        self.assertEqual(res["metrics"]["tuning"]["n"], 5)
+        msgs = []
+        okf_embed.missing = lambda folder=None: "missing numpy"
+        try:
+            self.assertIsNone(sb.build_vectors(dest, log=msgs.append))
+        finally:
+            okf_embed.missing = saved
+        self.assertIn("no vectors", msgs[0])
+
+    def test_weight_grid_recorded(self):
+        okf_vectors.build(self.db, okf_vectors.store_for(self.db), embedder=self.tv.StubEmbedder(),
+                          log=lambda *a: None)
+        g = sb.grid(self.db, self.queries)
+        self.assertEqual(len(g["pairs"]), len(sb.GRID_SYNTAX) * len(sb.GRID_PLAIN))
+        self.assertEqual((tuple(g["default"]["syntax"]), tuple(g["default"]["plain"])),
+                         (okf_search.WEIGHTS["syntax"], okf_search.WEIGHTS["plain"]))
+        if g["best"]["metrics"]["hit3"] - g["default"]["metrics"]["hit3"] < sb.KEEP_TUNING_GAIN:
+            self.assertIs(g["adopt"], g["default"])
+        self.assertNotIn("_grid", sb.VARIANTS)
 
