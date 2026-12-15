@@ -123,6 +123,21 @@ Tried one at a time, kept only by the rule above:
 | `data:` stripped | `tests/test_okf.py::test_data_uri_stripped` |
 | Old index fallback | `tests/test_okf.py::Search::test_no_sections_table` |
 
+## Results
+
+**2026-12-15, frozen index 2026-12-14, 35 tuning queries** (hit@3 = right note in the top 3):
+
+| Variant | hit@1 | hit@3 | wording hit@3 | section hit@3 | tokens | Keep rule |
+|---|---|---|---|---|---|---|
+| Old command (unranked) | 0 | 4 | 1 of 10 | 0 of 6 | 180 | (baseline) |
+| Ranked, whole notes | 5 | 14 | 3 of 10 | 0 of 6 | 639 | (baseline) |
+| Step 5, images skipped | 5 | 13 | 3 of 10 | 0 of 6 | 633 | revert (−1) |
+| Step 2, ranked by section | 7 | 14 | 0 of 10 | 1 of 6 | 670 | revert (+0) |
+| Step 2, notes ranked, best section shown | 6 | 15 | 3 of 10 | 1 of 6 | 761 | revert (+1, tokens +19%) |
+| Steps 5 + 2, ranked by section | 7 | 15 | 0 of 10 | 2 of 6 | 649 | revert (+1) |
+
+**Owner's decisions (2026-12-15):** keep image skipping despite the rule: the index shrinks from 154 MB to 9.3 MB, and the one-query loss comes from BM25 length statistics shifting when 36 MB of image text leaves the corpus. Section search stays on branch `search-sections`, not adopted. The `wording` kind (3 of 10 at best, and no keyword change moved it) is the evidence for testing vector search next (queue 21).
+
 ## Decisions (settled 2026-12-14)
 
 - **Transcripts:** the proposer reads only full-text query strings from Claude Code transcripts on the hub; nothing else is kept and nothing leaves the machine.
