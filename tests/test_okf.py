@@ -1077,5 +1077,83 @@ class MindReview(Sandbox):
         self.assertNotIn("+line one", text)
 
 
+
+class Search(unittest.TestCase):
+    """okf_search: ranked, dated, archives left out unless asked."""
+
+    def setUp(self):
+        import okf_search
+        self.s = okf_search
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.execute("CREATE VIRTUAL TABLE files_fts USING fts5(filepath UNINDEXED, title, body, "
+                          "tokenize='porter unicode61')")
+        self.conn.execute("CREATE TABLE files (filepath TEXT PRIMARY KEY, mtime REAL, type TEXT, "
+                          "description TEXT, last_updated TEXT)")
+        rows = [  # inserted body-only notes first, so rowid order would put them on top
+            ("Wiki/2-Areas/Trading.md", "Trading", "risk risk risk vendor mentioned once", "2026-01-02"),
+            ("Wiki/2-Areas/Manufacturing.md", "Manufacturing", "a vendor and some risk", None),
+            ("Wiki/3-Resources/Vendor Risk.md", "Vendor Risk", "how to assess a vendor", "2026-11-30"),
+            ("Wiki/4-Archives/Old Vendor Risk.md", "Old Vendor Risk", "vendor risk, the old way", "2025-03-01"),
+            ("Active/Tasks/Archive/Vendor card.md", "Vendor card", "vendor risk card", None),
+        ]
+        for path, title, body, lu in rows:
+            self.conn.execute("INSERT INTO files_fts VALUES (?, ?, ?)", (path, title, body))
+            self.conn.execute("INSERT INTO files VALUES (?, ?, 'Reference', ?, ?)",
+                              (path, 1765000000.0, title + " notes", lu))
+        self.parts = ["Wiki/4-Archives/", "/Archive/"]
+
+    def paths(self, query, **kw):
+        hits, how = self.s.search(self.conn, query, parts=self.parts, **kw)
+        return [h["path"] for h in hits], how, hits
+
+    def test_title_match_ranks_first(self):
+        paths, how, _ = self.paths("vendor risk")
+        self.assertEqual(paths[0], "Wiki/3-Resources/Vendor Risk.md")
+        self.assertEqual(how, "as given")
+
+    def test_archives_left_out_unless_asked(self):
+        paths, _, _ = self.paths("vendor risk")
+        self.assertFalse(any("Archive" in p for p in paths))
+        paths, _, _ = self.paths("vendor risk", include_archives=True)
+        self.assertIn("Wiki/4-Archives/Old Vendor Risk.md", paths)
+        self.assertIn("Active/Tasks/Archive/Vendor card.md", paths)
+
+    def test_dates_from_frontmatter_then_mtime(self):
+        _, _, hits = self.paths("vendor risk")
+        by = {h["path"]: h["date"] for h in hits}
+        self.assertEqual(by["Wiki/3-Resources/Vendor Risk.md"], "2026-11-30")
+        self.assertEqual(by["Wiki/2-Areas/Manufacturing.md"],
+                         datetime.date.fromtimestamp(1765000000.0).isoformat())
+
+    def test_bad_syntax_and_or_fallback(self):
+        paths, how, _ = self.paths('vendor "risk')  # unbalanced quote is an FTS5 error
+        self.assertTrue(paths)
+        self.assertEqual(how, "all words")
+        paths, how, _ = self.paths("assess zebra")
+        self.assertEqual(how, "any word")
+        self.assertEqual(paths, ["Wiki/3-Resources/Vendor Risk.md"])
+        text = self.s.format_hits(*self.s.search(self.conn, "assess zebra", parts=self.parts))
+        self.assertIn("no note has every word", text)
+        self.assertIn("(2026-11-30, Reference)", text)
+
+    def test_limit_and_no_matches(self):
+        paths, _, _ = self.paths("vendor", limit=2)
+        self.assertEqual(len(paths), 2)
+        self.assertEqual(self.s.format_hits([], "as given"), "no matches")
+
+    def test_cli_reads_only(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        db = os.path.join(tmp, "with space", "okf_brain.db")
+        os.makedirs(os.path.dirname(db))
+        self.conn.commit()  # backup() never finishes while a write transaction is open
+        disk = sqlite3.connect(db)
+        self.conn.backup(disk)
+        disk.close()
+        out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "okf_search.py"), "vendor risk",
+                              "--db", db, "--json"], capture_output=True, text=True, check=True).stdout
+        data = json.loads(out)
+        self.assertEqual(data["hits"][0]["path"], "Wiki/3-Resources/Vendor Risk.md")
+
 if __name__ == "__main__":
     unittest.main()

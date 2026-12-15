@@ -66,6 +66,9 @@ DEFAULTS = {
         ],
         "applications": "",                 # glob of tables with a Status column; "" = skip
     },
+    "search": {
+        "archive_parts": ["Wiki/4-Archives/", "/Archive/"],  # left out of search unless --all
+    },
     "thoughts": {
         "roots": ["Wiki/1-Projects/", "Wiki/2-Areas/", "Wiki/3-Resources/"],
         "skip_parts": ["/Archives/"],

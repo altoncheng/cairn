@@ -33,13 +33,14 @@ You are working inside a personal second brain: an Obsidian vault that Cairn kee
 
 ## Search (cheapest first)
 
-1. **Full text:** `sqlite3 "<data dir>/okf_brain.db" "SELECT filepath, snippet(files_fts, 2, '[', ']', '…', 12) FROM files_fts WHERE files_fts MATCH 'keywords' LIMIT 10;"` (AND/OR/NOT, "exact phrase", prefix*). Read snippets before opening files.
+1. **Full text:** `python3 "<repo>/cairn/okf_search.py" "keywords"`: best matches first (title words count most), each with its date, type and a snippet; archives left out unless `--all`. FTS syntax works (OR, NOT, "exact phrase", prefix*). Without the script: `sqlite3 "<data dir>/okf_brain.db" "SELECT filepath, snippet(files_fts, 2, '[', ']', '…', 12) FROM files_fts WHERE files_fts MATCH 'keywords' ORDER BY bm25(files_fts, 0, 10, 1) LIMIT 10;"` (never drop the `ORDER BY`: without it you get the first ten matches, not the best). Read snippets before opening files.
 2. **Metadata:** `SELECT filepath, type, description FROM files WHERE ...` on the same database.
 3. **A folder:** list the whole folder the user named, plus a filename and content search for the topic across it. The index lags by up to one daemon run.
 4. **Fallback:** grep, for exact strings or when the index is stale.
 
 **Weighing what you find** (guidelines, not hard ranking):
 - **Archives** (`Wiki/4-Archives/`, board `Archive/` folders): leave out by default; search them when the question is about the past.
+- **When sources disagree,** compare their dates (search shows them; working memory's `verified` and `was:` lines too). Prefer the newer one, say which you used and that the other is out of date, and don't state the older fact as current.
 - **Journal:** usually the latest signal, not the settled view. For "what do I think about X", lead with the wiki, then add recent dated journal entries, and say so when they disagree.
 - **AI-written notes** (`author: ai` in frontmatter): research and drafts, not the owner's conclusions. Rank the owner's own writing first, and never quote an AI note back as their view.
 

@@ -23,7 +23,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 **Non-goals.**
 - Not multi-user, not a server, no sync of its own (the vault's own sync is used as is).
 - No paid API calls. AI runs on the user's own subscription or not at all.
-- No semantic or vector search: keyword search with stemming has been enough.
+- No semantic or vector search yet. Ranked keyword search with stemming is the default; vectors wait for evidence that misses come from different wording (queue 14), which hasn't been tested.
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
@@ -198,6 +198,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `okf.config.json` |
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
+| `okf_search.py "<query>"` | `--limit N`, `--all` (include archives), `--json`, `--db` | nothing (reads the database) |
 | `okf_sync_tidy.py` | `--dry-run` | moves conflict copies to the data folder |
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
@@ -234,7 +235,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | Decision | Chosen | Rejected, and why |
 |---|---|---|
 | Where the index lives | Data folder outside the vault | In the vault: synced to every device, full text in a git-visible path |
-| Search | FTS5 keyword with stemming | Embeddings: a model and a store to run, and keyword was enough in practice |
+| Search | FTS5 keyword with stemming, ranked by bm25 with titles weighted 10× (`okf_search.py`) | Embeddings: a model and a store to keep fresh (the vault's old ChromaDB went five months stale unnoticed); untested whether they'd help, see queue 14 |
 | Instructions | One `AGENTS.md`, stubs import it | One file per tool: they drift apart |
 | Memory | Three tiers by rate of change, stale flags from sources | One memory file: old facts stated as current |
 | Task list | One board, inbox plus Projects column | A separate backlog board: two places to look, the second goes stale |
