@@ -12,7 +12,8 @@ description: "Rigor for any deliverable (decisions, documents, plans, code): agr
 2. Do the work.
 3. **When the deliverable is a spec,** check it before building: every acceptance criterion is testable (`WHEN … THE SYSTEM SHALL …`); it names the journey it serves from `docs/brief.md`; it keeps the invariants and contracts in `docs/design.md` if there is one. List any conflict instead of building around it.
 4. **Verify against each criterion** with evidence (a test run, a quoted line, a count), not a feeling. Prefer a fresh context (a subagent, or rereading from scratch) so you don't grade your own reasoning. For a one-way door, use a second model if one is available (for example Gemini CLI reviewing Claude's work).
-5. Report each criterion as met, not met, or not checked, and why.
+5. **For code that stays,** also look over the diff for shortcuts that would bury the system in debt or make it untrustworthy if they became the pattern ("Would it hold up as the pattern?" in `AGENTS.md`), and name any you keep.
+6. Report each criterion as met, not met, or not checked, and why.
 
 ## Rules
 
