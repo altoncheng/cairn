@@ -24,7 +24,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 - Not multi-user, not a server, no sync of its own (the vault's own sync is used as is).
 - Not on every device. One computer, the **hub**, runs the scheduled jobs, keeps the index and hosts agent sessions; other devices (phone, a second computer) get the results through the vault's sync: `now.md`, filed thoughts, moved cards, the health line. Agents reach the vault from elsewhere by remote control of a hub session. Running the jobs on two machines at once is unsafe until queue 8 (one writer at a time).
 - No paid API calls. AI runs on the user's own subscription or not at all.
-- No semantic or vector search yet. Ranked keyword search with stemming is the default; vectors wait for evidence that misses come from different wording (queue 14), which hasn't been tested.
+- No vector search unless it's set up. Ranked keyword search with stemming is the default and needs nothing extra; vector search is optional (three Python libraries and a local model, `docs/vectors.md`) and, once set up, is blended in automatically (§3.2).
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
@@ -52,7 +52,7 @@ Each run then writes `index.md` (one line per note, boards collapsed to a count)
 
 ### 3.2 Search, C2
 
-`AGENTS.md` tells agents to search cheapest first: FTS5 keyword search (read snippets before opening files), then metadata queries, then folder listings, then grep. Results are weighed loosely: archives are left out unless the question is about the past; the journal is the latest signal and the wiki the settled view; notes marked `author: ai` rank below the owner's own writing and are never quoted back as their view.
+`AGENTS.md` tells agents to search cheapest first: `okf_search.py` (read snippets before opening files), then metadata queries, then folder listings, then grep. `okf_search.py` ranks FTS5 keyword matches by bm25 with titles weighted 10×. With the optional vector store (`okf_vectors.py`, a small local embedding model, `docs/vectors.md`) it blends keyword and vector rankings by weighted reciprocal rank fusion: a query with search syntax leans on keywords (2:1), a plain question on vectors (1:2). Vector hits for notes changed since they were embedded are dropped, and search falls back to keyword only, saying why, whenever vectors can't be used ([`specs/vector-search.md`](../specs/vector-search.md)). Results are weighed loosely: archives are left out unless the question is about the past; the journal is the latest signal and the wiki the settled view; notes marked `author: ai` rank below the owner's own writing and are never quoted back as their view.
 
 ### 3.3 Instructions and memory tiers, C3
 
@@ -192,6 +192,10 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 - `files(filepath PRIMARY KEY, content_hash, mtime, type, description, tags, last_updated)`
 - `files_fts(filepath UNINDEXED, title, body)`, FTS5, `porter unicode61`
 
+`<data dir>/okf_vectors.db` (optional, written only by `okf_vectors.py`):
+- `chunks(filepath, n, content_hash, text_hash, head, vec)`: one row per ~150-word chunk; `vec` is 384 float32 numbers; `content_hash` is the note's in `files` when embedded
+- `meta(key, value)`: `model`, `model_sha256`, `chunk_words`, `built`, `built_epoch`
+
 ### 4.6 Command line
 
 | Script | Flags | Writes |
@@ -199,8 +203,9 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `okf.config.json` |
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
-| `okf_search.py "<query>"` | `--limit N`, `--all` (include archives), `--json`, `--db` | nothing (reads the database) |
-| `eval/search_bench.py` | `freeze`, `run --variant old|ranked [--held-out]`, `compare`, `split`, `queries`, `spotcheck` | frozen index copies and results in the given bench folder (data folder) |
+| `okf_search.py "<query>"` | `--limit N`, `--all` (include archives), `--json`, `--db`, `--no-vectors` | nothing (reads the databases) |
+| `okf_vectors.py` | `--db`, `--store`, `--rebuild` | `okf_vectors.db` (optional; needs the vector libraries) |
+| `eval/search_bench.py` | `freeze`, `derive`, `run --variant old|ranked|blend [--held-out]`, `grid`, `compare [--held-tag]`, `split [--tag]`, `queries`, `spotcheck` | frozen index copies, their vector stores and results in the given bench folder (data folder) |
 | `okf_sync_tidy.py` | `--dry-run` | moves conflict copies to the data folder |
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
@@ -228,7 +233,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 9. **I9, regenerable.** Everything in layer 2 and every generated note can be deleted and rebuilt from layer 1.
 10. **I10, visible health.** A stopped index, AI turned off, stale memory and sync trouble show in the `log.md` health line or `now.md`, never only in a log file.
 11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing.
-12. **I12, portable.** Standard library on Python 3.7+ (PyYAML only in the indexer); paths joined per OS; vault-relative paths stay under 175 characters.
+12. **I12, portable.** Standard library on Python 3.7+ (PyYAML only in the indexer); optional vector search uses `numpy`, `onnxruntime` and `tokenizers`, and everything else works without them, search falling back to keyword only; paths joined per OS; vault-relative paths stay under 175 characters.
 13. **I13, nothing personal in the repo.** Every commit passes the privacy scan (pre-commit and CI).
 14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own.
 
@@ -237,7 +242,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | Decision | Chosen | Rejected, and why |
 |---|---|---|
 | Where the index lives | Data folder outside the vault | In the vault: synced to every device, full text in a git-visible path |
-| Search | FTS5 keyword with stemming, ranked by bm25 with titles weighted 10× (`okf_search.py`) | Embeddings: a model and a store to keep fresh (the vault's old ChromaDB went five months stale unnoticed); untested whether they'd help, see queue 14 |
+| Search | FTS5 keyword with stemming, ranked by bm25 with titles weighted 10× (`okf_search.py`); optional local vectors blended in (2026-12-15) | Embeddings as the only search: they lose exact lookups agents type. Embeddings left out entirely (the earlier choice): the search test set showed keyword search finds 3 of 10 differently worded queries, and the blend raised that, with the store's age in the health line so it can't go stale unnoticed again |
 | Instructions | One `AGENTS.md`, stubs import it | One file per tool: they drift apart |
 | Memory | Three tiers by rate of change, stale flags from sources | One memory file: old facts stated as current |
 | Task list | One board, inbox plus Projects column | A separate backlog board: two places to look, the second goes stale |
@@ -263,10 +268,12 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | Memory out of date | Stale flags | Listed in `now.md`; refreshed when a task touches it |
 | Filing target edited meanwhile | I1, I3 verification | Refused; retried next run |
 | Planted instructions in a note | I4 | Reported to the owner, not followed |
+| Vector store stale or missing | Health line `vectors <age>, N notes behind`; search's `keyword only (<reason>)` line | Changed notes found by keyword only until the next build; over 7 days behind, search is keyword only |
+| Vector model missing or altered | Hash check in `okf_embed.py` | Search keyword only, with the reason; `okf_vectors.py` refuses to build |
 
 ## 8. Testing
 
-`tests/test_okf.py` builds throwaway vaults with a test config and covers each component; CI runs it on Ubuntu and macOS, Python 3.8 and 3.12, plus the privacy scan. A new spec adds its acceptance criteria as tests here before code. The evaluation (with the system vs notes only vs built-in memory, scored against an answer key) is the end-to-end check and is rerun after big changes.
+`tests/test_okf.py` builds throwaway vaults with a test config and covers each component; CI runs it on Ubuntu and macOS, Python 3.8 and 3.12, plus the privacy scan. `tests/test_vectors.py` uses a stub embedder where numpy is installed and skips otherwise; its one test against the real model (reference vectors in `tests/fixtures/`) runs only where the model is. A new spec adds its acceptance criteria as tests here before code. The evaluation (with the system vs notes only vs built-in memory, scored against an answer key) is the end-to-end check and is rerun after big changes.
 
 ## 9. Open questions and known limits
 

@@ -68,6 +68,8 @@ DEFAULTS = {
     },
     "search": {
         "archive_parts": ["Wiki/4-Archives/", "/Archive/"],  # left out of search unless --all
+        "vectors": "auto",                  # "auto": blend in vectors when set up (docs/vectors.md); "off"
+        "vector_model": "",                 # model folder; "" = <data dir>/models/all-MiniLM-L6-v2
     },
     "thoughts": {
         "roots": ["Wiki/1-Projects/", "Wiki/2-Areas/", "Wiki/3-Resources/"],

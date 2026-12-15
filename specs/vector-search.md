@@ -1,6 +1,6 @@
 # Spec: Vector search blended with keyword search
 
-- **Status:** Draft 2026-12-15, revised after a fresh review (10 findings)
+- **Status:** Agreed 2026-12-15; built (`73330e9`); not adopted yet: result size and the fresh held-out check are open (§ Results)
 - **Date:** 2026-12-15
 - **Serves:** journey 2 (ask the AI about your own notes and get a grounded answer); queue 21
 - **Door:** one-way for the new dependency rule (I12), the vector store's format and the config key; two-way for the blend's weights and the chunk size, which the test set judges
@@ -47,7 +47,7 @@ Run by its own cron line after the 6-hourly daemon run, with a Python that has t
 
 **Weights:** pre-registered default, syntax 2:1 (keyword:vector), plain 1:2. Alternatives (syntax 1:1, 3:1, keyword only; plain 1:1, 1:3) are scored and recorded, but a different pair replaces the default only if it beats the default by 2 or more tuning queries at hit@3 and doesn't lose on the fresh held-out set. This limits overfitting the 35 tuning queries.
 
-**Output:** hits found only by vectors show their chunk's first words as the snippet. The first line, and `--json`'s `mode` field, say `keyword + vector` or `keyword only (<reason>)`. `how` keeps its three values (`as given`, `all words`, `any word`), and the JSON adds `mode` and `reason`.
+**Output:** hits found only by vectors show their chunk's first 12 words as the snippet (as long as a keyword snippet). The first line, and `--json`'s `mode` field, say `keyword + vector` or `keyword only (<reason>)`. `how` keeps its three values (`as given`, `all words`, `any word`), and the JSON adds `mode` and `reason`.
 
 **Falling back** to keyword-only, with the reason, when `search.vectors` is `off` or `--no-vectors` is given, a library is missing, the model folder is missing or its hashes differ, `okf_vectors.db` is missing, its `meta` names another model or chunk size, or it was built more than 7 days before the main index's last full run. Under `auto`, the missing-library and missing-store reasons print only with `--json`, so a user without vectors doesn't see them on every search.
 
@@ -149,6 +149,21 @@ Measuring:
 
 Tests that need the libraries or the model are skipped, not failed, where they aren't installed, so the suite still runs on plain Python.
 
+## Results
+
+**2026-12-15, tuning queries (35), frozen index 2026-12-14 with images skipped,** against ranked keyword search (hit@3 13, 633 tokens):
+
+Weight grid (`search_bench.py grid`), hit@3 / hit@1: every pair scored 15–17 / 6–9. The pre-registered default (syntax 2:1, plain 1:2) tied for best on hit@3, hit@1 and MRR (17, 9, 0.404), so it stays.
+
+| Blend (default weights) | hit@1 | hit@3 | wording hit@3 | MRR | tokens | Keep rule |
+|---|---|---|---|---|---|---|
+| 10 results, snippets as built | 9 | 17 | 5 of 10 | 0.404 | 896 | fails on tokens (+42%) |
+| 10 results, 12-word snippets | 9 | 17 | 5 of 10 | 0.404 | 844 | fails on tokens (+33%) |
+| 8 results, 12-word snippets | 9 | 17 | 5 of 10 | 0.404 | 673 | passes (+6%) |
+| 7 results, 12-word snippets | 9 | 17 | 5 of 10 | 0.401 | 590 | passes (−7%) |
+
+Hits rise by 4 (the rule needs 2). The tokens rise because the blend always fills 10 results, where keyword search averaged 7.3 (an AND query often matches few notes); per result the cost is the same (about 90 tokens). The 12-word snippet is adopted. Returning fewer results by default changes behavior agents see, so it waits for the owner. The fresh held-out check (§6) hasn't run: the new queries aren't made yet.
+
 ## Open questions
 
-- None.
+- Default number of results when vectors are blended (10 today): 8 passes the token rule with nothing lost in the top 3.

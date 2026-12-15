@@ -138,7 +138,9 @@ def search(conn, query, limit=10, include_archives=False, parts=None, vectors=No
     for path in sorted(score, key=lambda p: -score[p])[:limit]:
         h = by_path.get(path)
         if h is None:
-            h = _hit_from_files(conn, path, heads.get(path, ""))
+            words = heads.get(path, "").split()
+            snippet = " ".join(words[:SNIPPET_WORDS]) + ("…" if len(words) > SNIPPET_WORDS else "")
+            h = _hit_from_files(conn, path, snippet)
         hits.append(h)
     info.update({"mode": "keyword + vector", "reason": "", "kind": kind})
     return hits, how
@@ -148,6 +150,7 @@ POOL = 50
 RRF_K = 60
 WEIGHTS = {"syntax": (2, 1), "plain": (1, 2)}  # pre-registered (specs/vector-search.md §4)
 STALE_DAYS = 7
+SNIPPET_WORDS = 12  # a vector-only hit's snippet: as long as a keyword snippet
 _VECTOR_STRIP = re.compile(r'["()*]|\b(?:AND|OR|NOT|NEAR)\b')
 
 
