@@ -53,6 +53,16 @@ The hooks `init` wrote are:
 
 If your vault already had `.claude/settings.json`, add them yourself. Accept an intended change with `python3 cairn/vault_guard.py --accept "<vault-relative path>"`.
 
+### If the vault is a git repo
+
+Install the secret check as its pre-commit hook (after `install.py`, from the vault root):
+
+```bash
+python3 AI/Scripts/secret_scan.py --install-hook
+```
+
+It blocks keys, tokens and never-commit files (databases, plus `secrets.never_commit` in your config; a list you set replaces the default `.env`, `credentials.json`, `token.json`, so repeat those). If you already have a pre-commit hook, it leaves it alone: add `python3 AI/Scripts/secret_scan.py --staged` to it yourself.
+
 ## 5. AI descriptions and filing (optional)
 
 ```bash

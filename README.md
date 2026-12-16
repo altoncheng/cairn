@@ -44,6 +44,7 @@ cairn/                 the scripts (one job each; see each file's docstring)
   okf_wiki_lint.py     monthly wiki health report
   okf_sync_tidy.py     cloud-sync debris and wrong-config-folder warnings
   okf_mind_review.py   what's new in the journal since the last review
+  secret_scan.py       pre-commit check: no keys, tokens or never-commit files in the vault's git
   new_project.py       scaffold a project repo plus its vault note
   init.py              set up a vault
 templates/vault/       the starter vault

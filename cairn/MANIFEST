@@ -16,6 +16,7 @@ okf_wiki_lint.py
 vault_guard.py
 backfill_fts.py
 bases_cards.py
+secret_scan.py
 !init.py
 !install.py
 !new_project.py

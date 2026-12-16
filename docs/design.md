@@ -122,6 +122,7 @@ Other check-ins are repeat cards: Distill thoughts (weekly), Wiki health check (
 
 - `okf_sync_tidy.py` (hourly) moves sync conflict copies out of the Obsidian config folders into the data folder (never deletes), warns when they pile up (a device on the wrong config folder) or when a desktop-only plugin is enabled for the phone, and flags paths too long for Windows.
 - `okf_wiki_lint.py` (monthly) writes a tick-list of broken links, unwritten concept links, empty notes and orphans. It reports; it never edits.
+- `secret_scan.py` keeps secrets out of a vault kept in git: as a pre-commit hook it blocks credential-looking text (API keys, OAuth tokens, private keys, password assignments) and never-commit files (databases and the names in `secrets.never_commit`), printing where and what kind but never the value. `--history` checks every commit; `--install-hook` writes the hook, which fails closed when there is no Python 3.10+ to run it.
 
 ### 3.7a Installing into a vault (`install.py`), all capabilities
 
@@ -215,6 +216,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
 | `vault_guard.py` | `--init`, `--accept <path>`, `--hook` | baseline and history in the data folder |
+| `secret_scan.py` | `--staged`, `--history`, `--install-hook` | nothing, or `.git/hooks/pre-commit` |
 | `new_project.py <Name> [desc]` | | new repo, pointer note |
 | `eval/make_copies.py` | `--vault`, `--out`, `--tasks`, `--memory`, `--scripts`, `--no-index` | snapshot and condition copies in the eval folder (outside the vault) |
 | `eval/run.py` | `--out`, `--tasks`, `--max-runs`, `--fixed`, `--model` | one result file per run |
@@ -271,6 +273,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | No AI token | Health line `descriptions mechanical (no token)` | Mechanical descriptions skipped; filing waits |
 | Agent damages a note | Guard hook, exit 2 | The agent stops; the owner fixes or accepts |
 | Sync conflict copies | `okf_sync_tidy.py`, `now.md` | Copies moved aside; warning when they pile up |
+| A key or token about to be committed to the vault's git | `secret_scan.py` pre-commit hook | Commit stopped; file and line shown, never the value |
 | Memory out of date | Stale flags | Listed in `now.md`; refreshed when a task touches it |
 | Filing target edited meanwhile | I1, I3 verification | Refused; retried next run |
 | Planted instructions in a note | I4 | Reported to the owner, not followed |

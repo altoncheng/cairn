@@ -88,6 +88,9 @@ DEFAULTS = {
         "config_dirs": [".obsidian"],       # add ".obsidian-windows" if Windows uses its own
         "not_on_phone": [],                 # plugins that must stay out of the shared config
     },
+    "secrets": {                            # secret_scan.py: file names never committed
+        "never_commit": [".env", "credentials.json", "token.json"],
+    },
 }
 
 

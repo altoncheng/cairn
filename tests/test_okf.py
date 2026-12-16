@@ -380,6 +380,75 @@ class WriteIfUnchanged(Sandbox):
         self.assertFalse(os.path.exists(p))
 
 
+class SecretScan(Sandbox):
+    """secret_scan.py: blocks credential-looking text and never-commit files, never prints values."""
+
+    def setUp(self):
+        super().setUp()
+        for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+            subprocess.run(["git", "-C", self.vault] + args, check=True, capture_output=True)
+
+    def stage(self, rel, text):
+        self.write(rel, text)
+        subprocess.run(["git", "-C", self.vault, "add", "-f", rel], check=True, capture_output=True)
+
+    def test_clean_note_passes(self):
+        self.stage("Wiki/Note.md", "# Note\nnothing secret here\n")
+        r = self.run_script("secret_scan.py", "--staged")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("clean", r.stdout)
+
+    def test_key_blocked_without_printing_it(self):
+        key = "AKIA" + "Q" * 16
+        self.stage("Wiki/Note.md", "line one\naws = " + key + "\n")
+        r = self.run_script("secret_scan.py", "--staged")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Wiki/Note.md:2: AWS key", r.stderr)
+        self.assertNotIn(key, r.stdout + r.stderr)
+
+    def test_never_commit_names_and_databases_blocked(self):
+        self.stage("AI/Scripts/token.json", "{}")
+        self.stage("cache/brain.db", "x")
+        r = self.run_script("secret_scan.py", "--staged")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("AI/Scripts/token.json: must never be committed", r.stderr)
+        self.assertIn("cache/brain.db: must never be committed", r.stderr)
+
+    def test_never_commit_list_comes_from_config(self):
+        cfg_path = os.path.join(self.root, "okf.config.json")
+        with open(cfg_path, "w") as fh:
+            json.dump({"secrets": {"never_commit": ["private.md"]}}, fh)
+        self.env["OKF_CONFIG"] = cfg_path
+        self.stage("AI/Memory/private.md", "hello")
+        r = self.run_script("secret_scan.py", "--staged")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("private.md: must never be committed", r.stderr)
+
+    def test_history_finds_a_committed_secret(self):
+        self.stage("Wiki/Note.md", "client_secret = 'abcdefghijk'\n")
+        subprocess.run(["git", "-C", self.vault, "commit", "-q", "-m", "x"], check=True, capture_output=True)
+        r = self.run_script("secret_scan.py", "--history")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("password or secret assignment", r.stderr)
+
+    def test_install_hook_writes_once_and_keeps_an_existing_hook(self):
+        r = self.run_script("secret_scan.py", "--install-hook")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        hook = os.path.join(self.vault, ".git", "hooks", "pre-commit")
+        with open(hook) as fh:
+            body = fh.read()
+        self.assertIn("secret_scan.py --staged", body)
+        self.assertIn(os.path.join(self.data, "venv"), body)
+        self.assertTrue(os.access(hook, os.X_OK))
+        self.assertEqual(self.run_script("secret_scan.py", "--install-hook").returncode, 0)
+        with open(hook, "w") as fh:
+            fh.write("#!/bin/sh\necho mine\n")
+        r = self.run_script("secret_scan.py", "--install-hook")
+        self.assertNotEqual(r.returncode, 0)
+        with open(hook) as fh:
+            self.assertEqual(fh.read(), "#!/bin/sh\necho mine\n")
+
+
 class Daemon(Sandbox):
     def db(self, sql):
         conn = sqlite3.connect(os.path.join(self.data, "okf_brain.db"))
