@@ -18,16 +18,17 @@ The loop: capture anything on the board from your phone → the scripts propose 
 
 ## Quick start
 
-Needs Python 3.7 or later, git, and [Obsidian](https://obsidian.md) 1.14 or later.
+Needs Python 3.10 or later, git, and [Obsidian](https://obsidian.md) 1.14 or later.
 
 ```bash
 git clone <this repository's URL> cairn
 cd cairn
 python3 -m pip install pyyaml          # only the indexer needs it
 python3 cairn/init.py ~/Documents/MyVault
+python3 cairn/install.py ~/Documents/MyVault   # copies the scripts into the vault
 ```
 
-`init` copies in the starter notes (never overwriting anything), writes `okf.config.json`, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Full walkthrough: [docs/setup.md](docs/setup.md).
+`init` copies in the starter notes (never overwriting anything), writes `AI/okf.config.json` in the vault, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Full walkthrough: [docs/setup.md](docs/setup.md).
 
 Then, in Obsidian, turn on the **Bases** core plugin and install **Kanban Card Actions** (search GitHub for `kanban-card-actions`), which draws the board and gives cards labels, archiving and repeats.
 

@@ -1,7 +1,7 @@
 """Read and write Obsidian Bases kanban cards (one Markdown note per card).
 
 Used by okf_file_thoughts.py. Standard library only,
-Python 3.7+ (a bare system Python from cron has no PyYAML).
+Python 3.10+, standard library only (no PyYAML needed).
 
 Card layout, as written by the Kanban to Bases plugin and by the Bases "+ New"
 button:

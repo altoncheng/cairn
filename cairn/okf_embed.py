@@ -8,7 +8,7 @@ The model is all-MiniLM-L6-v2 in ONNX form (Apache 2.0). Its folder comes from c
 `model.onnx` and `tokenizer.json` with the SHA-256 hashes below; docs/vectors.md says how
 to fetch them once. This module never downloads anything and opens no network connection.
 
-Optional: needs numpy, onnxruntime and tokenizers (Python 3.8+). Everything else in Cairn
+Optional: needs numpy, onnxruntime and tokenizers (Python 3.10+; on Intel Macs, onnxruntime 1.23.x and Python 3.10-3.13: see requirements-vectors.txt). Everything else in Cairn
 works without them; `missing()` says what's absent so callers can fall back.
 """
 import hashlib
@@ -19,11 +19,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 from okf_common import DATA_DIR  # noqa: E402
-try:  # noqa: E402
-    from okf_common import cfg
-except ImportError:  # an older okf_common without config: every key takes its default
-    def cfg(*keys):
-        raise KeyError(keys[0])
+from okf_common import cfg  # noqa: E402
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 DIM = 384

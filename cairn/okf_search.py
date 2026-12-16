@@ -28,11 +28,7 @@ import sqlite3
 import sys
 
 from okf_common import DATA_DIR
-try:
-    from okf_common import cfg
-except ImportError:  # an older okf_common without config: every key takes its default
-    def cfg(*keys):
-        raise KeyError(keys[0])
+from okf_common import cfg  # noqa: E402
 
 DB_FILE = os.path.join(DATA_DIR, "okf_brain.db")
 TITLE_WEIGHT = 10.0

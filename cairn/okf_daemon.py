@@ -9,7 +9,7 @@ import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (VAULT_PATH, DATA_DIR, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
+from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -463,7 +463,11 @@ def main():
     print("Starting OKF Zero-Touch Daemon...")
     try:
         import init as cairn_init
-        for rel in cairn_init.restore_system_files(VAULT_PATH):
+    except ImportError:  # installed in a vault: init.py and the templates stay in the checkout
+        cairn_init = None
+        print("  system file check skipped: installed copy (run init.py from the Cairn checkout)")
+    try:
+        for rel in (cairn_init.restore_system_files(VAULT_PATH) if cairn_init else []):
             print(f"  restored missing system file from the templates: {rel}")
     except Exception as e:  # a missing template must never stop indexing
         print(f"  system file check failed: {e}")
@@ -520,7 +524,8 @@ def main():
             vectors = okf_vectors.health(DB_FILE)
         except Exception as e:  # never let the optional part break the health line
             vectors = "vectors check failed (%s)" % type(e).__name__
-        health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status(), vectors)
+        health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status(), vectors,
+                                        cairn_health())
     except Exception as e:
         print(f"  now.md failed: {e}")
         health = f"> health: now.md failed ({type(e).__name__}) · descriptions {ai_mode()}"

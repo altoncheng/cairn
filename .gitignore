@@ -18,6 +18,8 @@
 !LICENSE
 !docs/*.md
 !cairn/*.py
+!cairn/MANIFEST
+!requirements-vectors.txt
 !tests/*.py
 !tests/fixtures/embed_reference.json
 !templates/**

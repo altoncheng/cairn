@@ -20,7 +20,7 @@ Checks, over the notes in Wiki/ (Kanban card folders excluded):
   Stale memory   working_memory.md sections past their review date (okf_memory).
 
 Design: docs/design.md (wiki health).
-Standard library only: cron runs /usr/bin/python3 3.7.
+Standard library only (Python 3.10+).
 """
 import datetime
 import json

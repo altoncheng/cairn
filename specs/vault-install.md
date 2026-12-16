@@ -1,6 +1,6 @@
 # Spec: Install Cairn into the vault
 
-- **Status:** Draft
+- **Status:** Agreed (2026-12-15; building)
 - **Date:** 2026-12-15
 - **Serves:** every journey in `docs/brief.md`: they all run on these scripts. Most directly 2 (ask and get today's answer) and 6 (instructions that keep up), which break first when the scripts the vault runs drift from the ones that are tested.
 - **Door:** one-way. It replaces the scripts the owner's cron runs every 30 minutes to 6 hours, changes where the config lives, and sets the install format other vaults will depend on.

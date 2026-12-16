@@ -27,7 +27,7 @@ Sources:
 Your traits (the Traits note's Active items) are listed under the numbers. With a
 growth game configured (growth.game_dir), the card links to its camp and a Main
 Quests note is written for the game to show. Missing data shows as "no data",
-never as zero. Python 3.7+, standard library only.
+never as zero. Python 3.10+, standard library only.
 """
 
 import datetime

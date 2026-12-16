@@ -10,8 +10,7 @@ overwrites or deletes anything. Run it again any time to add starter files you r
 What it writes:
   - the starter notes from templates/vault/ (AGENTS.md, AI/ memory and skills, the
     task board, the journal, Goals, Traits, Where Things Go), each only if missing
-  - okf.config.json at the repo root (git-ignored), from okf.config.example.json,
-    with "vault" set to this vault
+  - <vault>/AI/okf.config.json, from okf.config.example.json, if missing
   - <vault>/.claude/settings.json with the vault guard hooks, if that file is missing
 
 Then it prints the commands to take the guard's first baseline, run the indexer
@@ -27,7 +26,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 TEMPLATE = os.path.join(REPO, "templates", "vault")
 EXAMPLE = os.path.join(REPO, "okf.config.example.json")
-CONFIG = os.path.join(REPO, "okf.config.json")
+
+
+def config_path(vault):
+    """The vault's own config (specs/vault-install.md): it travels with the vault."""
+    return os.path.join(vault, "AI", "okf.config.json")
 SKIP = {".gitkeep", ".DS_Store"}
 
 
@@ -93,8 +96,7 @@ def restore_system_files(vault, today=None):
 
 
 def hook_settings():
-    guard = os.path.join(HERE, "vault_guard.py")
-    cmd = 'python3 "%s" --hook' % guard
+    cmd = 'python3 "$CLAUDE_PROJECT_DIR/AI/Scripts/vault_guard.py" --hook'  # the installed copy
     hook = [{"type": "command", "command": cmd, "timeout": 60}]
     return {"hooks": {
         "PreToolUse": [{"matcher": "Bash", "hooks": hook}],
@@ -111,7 +113,8 @@ def init(vault, dry_run=False, out=print, today=None):
     todo = plan(vault)
     settings = os.path.join(vault, ".claude", "settings.json")
     write_settings = not os.path.exists(settings)
-    write_config = not os.path.exists(CONFIG)
+    config_file = config_path(vault)
+    write_config = not os.path.exists(config_file)
     verb = "would create" if dry_run else "created"
     for src, dst in todo:
         if not dry_run:
@@ -133,18 +136,14 @@ def init(vault, dry_run=False, out=print, today=None):
     if write_config:
         with open(EXAMPLE, encoding="utf-8") as fh:
             config = json.load(fh)
-        config = dict([("vault", vault)] + [(k, v) for k, v in config.items() if k != "_readme"])
+        config = dict((k, v) for k, v in config.items() if k != "_readme")
         if not dry_run:
-            with open(CONFIG, "w", encoding="utf-8") as fh:
+            os.makedirs(os.path.dirname(config_file), exist_ok=True)
+            with open(config_file, "w", encoding="utf-8") as fh:
                 json.dump(config, fh, indent=2)
-        out("  %s okf.config.json in the repo (vault: %s)" % (verb, vault))
+        out("  %s AI/okf.config.json" % verb)
     else:
-        with open(CONFIG, encoding="utf-8") as fh:
-            known = json.load(fh).get("vault")
-        if known and os.path.abspath(os.path.expanduser(known)) != vault:
-            out("  NOTE: okf.config.json points at a different vault (%s); edit its \"vault\" key" % known)
-        else:
-            out("  kept okf.config.json")
+        out("  kept AI/okf.config.json")
     if dry_run:
         out("\nDry run: nothing was written.")
         return 0
@@ -152,21 +151,23 @@ def init(vault, dry_run=False, out=print, today=None):
     out("""
 Done. Next:
 
-1. Open the vault in Obsidian, turn on the Bases core plugin, and install
+1. Install the scripts into the vault (run it again after updating Cairn):
+     {py} "{i}" "{v}"
+2. Open the vault in Obsidian, turn on the Bases core plugin, and install
    Kanban Card Actions (search GitHub for kanban-card-actions) for the board.
-2. Take the vault guard's first baseline:
+3. Take the vault guard's first baseline:
      {py} "{h}/vault_guard.py" --init
-3. Build the index once (optional: `claude setup-token`, then put
+4. Build the index once (optional: `claude setup-token`, then put
    CLAUDE_CODE_OAUTH_TOKEN=... in "{h}/.env" for AI descriptions):
      {py} "{h}/okf_daemon.py"
-4. Schedule it (crontab -e), for example:
+5. Schedule it (crontab -e), for example:
      0 */6 * * *  {py} "{h}/okf_daemon.py"
      */30 * * * * {py} "{h}/okf_file_thoughts.py"
      0 * * * *    {py} "{h}/okf_sync_tidy.py"
      0 3 1 * *    {py} "{h}/okf_wiki_lint.py"
-5. Edit okf.config.json and the starter notes to fit you: AI/Memory/profile_light.md
+6. Edit AI/okf.config.json and the starter notes to fit you: AI/Memory/profile_light.md
    first, then Goals and Traits.
-""".format(py=py, h=HERE))
+""".format(py=py, h=os.path.join(vault, "AI", "Scripts"), i=os.path.join(HERE, "install.py"), v=vault))
     return 0
 
 

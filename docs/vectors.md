@@ -6,7 +6,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
 
 ## What it needs
 
-- Python 3.8 or newer with three libraries: `numpy`, `onnxruntime` and `tokenizers` (about 60 MB installed).
+- Python 3.10 or newer (on an Intel Mac, 3.10–3.13: ONNX Runtime's last Intel-Mac builds are 1.23.x) with three libraries: `numpy`, `onnxruntime` and `tokenizers` (about 60 MB installed).
 - The `all-MiniLM-L6-v2` model in ONNX form (about 90 MB; Apache 2.0, from the sentence-transformers project).
 - A few minutes for the first build. After that, a build takes seconds, because only changed notes are embedded again.
 
@@ -15,7 +15,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
 1. Install the libraries for the Python you'll use:
 
    ```bash
-   python3 -m pip install numpy onnxruntime tokenizers
+   python3 -m pip install -r requirements-vectors.txt
    ```
 
 2. Download the model once. Cairn never downloads anything itself. This is the archive ChromaDB publishes:

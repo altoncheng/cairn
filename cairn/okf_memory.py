@@ -21,7 +21,7 @@ Design: docs/design.md (memory tiers).
 - Thoughts: cards labeled Thought/Proposed/Approve belong to the filing flow
   (okf_file_thoughts.py); now.md counts them apart from tasks.
 
-Standard library only: cron runs this under /usr/bin/python3 3.7.
+Standard library only (Python 3.10+).
 """
 import datetime
 import json
@@ -476,8 +476,9 @@ def write_now(vault=VAULT_PATH, today=None):
     return stale
 
 
-def health_line(stale, ai_mode, sync=None, vectors=""):
-    """One line for the top of log.md, read by agents at boot. vectors: okf_vectors.health()."""
+def health_line(stale, ai_mode, sync=None, vectors="", cairn=""):
+    """One line for the top of log.md, read by agents at boot. vectors: okf_vectors.health();
+    cairn: okf_common.cairn_health() (installed version and hand edits)."""
     if stale:
         memory = "%d stale (%s)" % (len(stale), "; ".join(t for t, _ in stale))
     else:
@@ -488,6 +489,8 @@ def health_line(stale, ai_mode, sync=None, vectors=""):
         line += " · sync " + ("PROBLEM, see now.md" if problems else "ok")
     if vectors:
         line += " · " + vectors
+    if cairn:
+        line += " · " + cairn
     return line + " · snapshot AI/Memory/now.md"
 
 

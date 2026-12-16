@@ -123,6 +123,10 @@ Other check-ins are repeat cards: Distill thoughts (weekly), Wiki health check (
 - `okf_sync_tidy.py` (hourly) moves sync conflict copies out of the Obsidian config folders into the data folder (never deletes), warns when they pile up (a device on the wrong config folder) or when a desktop-only plugin is enabled for the phone, and flags paths too long for Windows.
 - `okf_wiki_lint.py` (monthly) writes a tick-list of broken links, unwritten concept links, empty notes and orphans. It reports; it never edits.
 
+### 3.7a Installing into a vault (`install.py`), all capabilities
+
+The repo is where Cairn is developed; a vault runs an installed copy. `install.py <vault>` copies the scripts listed in `cairn/MANIFEST` into `<vault>/AI/Scripts/` and writes `cairn.lock.json` beside them (the commit, the date, each file's SHA-256). Nobody edits the installed copy: a fix goes into Cairn and is installed again. A file that no longer matches the lock (a hand edit) or a same-named file with no lock (the vault's own copy) stops the install unless `--overwrite` is given; replaced files are backed up with a `restore.sh`. Files not in the manifest (`.env`, `tests/`, the vault's own tools) are never touched. The health line shows `cairn <version>` and any edited files. `init.py`, `install.py`, `new_project.py` and the templates stay in the checkout, so an installed daemon skips restoring missing system files; running `init.py <vault>` again does that. Spec: [`specs/vault-install.md`](../specs/vault-install.md).
+
 ### 3.8 Projects from specs, C5
 
 `new_project.py "<Name>" "<one line>"` copies `templates/project` to `<projects_dir>/<slug>`, fills the project name into its `AGENTS.md`, makes the first commit and writes one pointer note, `Wiki/1-Projects/<Name>/<Name>.md`, with `repo:` in its frontmatter. The vault holds why and status; the repo holds code, specs and tests. Nothing is duplicated between them.
@@ -150,7 +154,7 @@ Formats the components share. A change to any of these is a breaking change: upd
 
 ### 4.1 Configuration
 
-`okf.config.json`, found in this order: `$OKF_CONFIG`, `<vault>/AI/okf.config.json`, the repo root. Merged key by key over `DEFAULTS` in `cairn/okf_common.py`, which is the reference for every key. The vault comes from `$OKF_VAULT_PATH`, the config's `vault` key, or the scripts' location inside a vault. The data folder comes from `$OKF_DATA_DIR`, then `data_dir`, then the OS default (Application Support, `%APPDATA%`, `$XDG_DATA_HOME`). All vault paths in config are vault-relative.
+`okf.config.json`, found in this order: `$OKF_CONFIG`, `<vault>/AI/okf.config.json` (where `init.py` writes it: the config travels with the vault), the repo root (a fallback for running from a checkout). Merged key by key over `DEFAULTS` in `cairn/okf_common.py`, which is the reference for every key. The vault comes from `$OKF_VAULT_PATH`, the config's `vault` key, or the scripts' location inside a vault. The data folder comes from `$OKF_DATA_DIR`, then `data_dir`, then the OS default (Application Support, `%APPDATA%`, `$XDG_DATA_HOME`). All vault paths in config are vault-relative.
 
 ### 4.2 Note frontmatter
 
@@ -200,7 +204,8 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 
 | Script | Flags | Writes |
 |---|---|---|
-| `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `okf.config.json` |
+| `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `AI/okf.config.json` |
+| `install.py <vault>` | `--dry-run`, `--overwrite` | `AI/Scripts/` (manifest files), `cairn.lock.json`, backups in the data folder |
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
 | `okf_search.py "<query>"` | `--limit N` (default 10, or 8 with vectors; a last line says when more match), `--all` (include archives), `--json`, `--db`, `--no-vectors` | nothing (reads the databases) |
@@ -233,7 +238,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 9. **I9, regenerable.** Everything in layer 2 and every generated note can be deleted and rebuilt from layer 1.
 10. **I10, visible health.** A stopped index, AI turned off, stale memory and sync trouble show in the `log.md` health line or `now.md`, never only in a log file.
 11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing.
-12. **I12, portable.** Standard library on Python 3.7+ (PyYAML only in the indexer); optional vector search uses `numpy`, `onnxruntime` and `tokenizers`, and everything else works without them, search falling back to keyword only; paths joined per OS; vault-relative paths stay under 175 characters.
+12. **I12, portable.** Standard library on Python 3.10+ (PyYAML only in the indexer; was 3.7+ until 2026-12-15); optional vector search uses `numpy`, `onnxruntime` and `tokenizers`, and everything else works without them, search falling back to keyword only; paths joined per OS; vault-relative paths stay under 175 characters.
 13. **I13, nothing personal in the repo.** Every commit passes the privacy scan (pre-commit and CI).
 14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own.
 
@@ -255,6 +260,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | Edit safety | Strict structural guard as a hook | Trusting the agent's diff: damage was found weeks later |
 | Projects | Code in its own repo, one pointer note in the vault | Code in the vault: syncs build output, mixes with notes |
 | How much process | Sized per request; full playbook only for big or hard-to-undo work | Spec for everything: overhead on every question. No specs: one-way doors broken by fast iteration |
+| Where a vault's scripts come from | An installed copy in `AI/Scripts/` with a lock file, from the checkout (2026-12-15) | Running from the checkout: the vault can't travel and drifts from a moving repo. The repo inside the vault: iCloud syncs `.git` file by file and makes conflict copies in it, and Cairn's own docs and starter `AGENTS.md` would be indexed and read as instructions |
 | The user story | A one-page brief per project; specs name a journey from it | Stories inside each spec: no view of the whole; a full PRD: too heavy for one person |
 
 ## 7. Failure modes
@@ -273,7 +279,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 
 ## 8. Testing
 
-`tests/test_okf.py` builds throwaway vaults with a test config and covers each component; CI runs it on Ubuntu and macOS, Python 3.8 and 3.12, plus the privacy scan. `tests/test_vectors.py` uses a stub embedder where numpy is installed and skips otherwise; its one test against the real model (reference vectors in `tests/fixtures/`) runs only where the model is. A new spec adds its acceptance criteria as tests here before code. The evaluation (with the system vs notes only vs built-in memory, scored against an answer key) is the end-to-end check and is rerun after big changes.
+`tests/test_okf.py` builds throwaway vaults with a test config and covers each component; CI runs it on Ubuntu and macOS, Python 3.10 and 3.13, plus the privacy scan. `tests/test_install.py` covers the installer on temp vaults and checks that `cairn/MANIFEST` lists every script and that installed scripts import only the standard library at top level. `tests/test_vectors.py` uses a stub embedder where numpy is installed and skips otherwise; its one test against the real model (reference vectors in `tests/fixtures/`) runs only where the model is. A new spec adds its acceptance criteria as tests here before code. The evaluation (with the system vs notes only vs built-in memory, scored against an answer key) is the end-to-end check and is rerun after big changes.
 
 ## 9. Open questions and known limits
 

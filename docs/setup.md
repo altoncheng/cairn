@@ -8,7 +8,7 @@ cd cairn
 python3 -m pip install pyyaml
 ```
 
-Python 3.7 or later. Only the indexer needs PyYAML; if cron uses a different Python than your shell (on macOS, `/usr/bin/python3`), install it for that one too.
+Python 3.10 or later. Only the indexer needs PyYAML; if cron uses a different Python than your shell, install it for that one too (on macOS, cron's `/usr/bin/python3` may be older than 3.10: point cron at a newer one).
 
 ## 2. Set up a vault
 
@@ -20,10 +20,12 @@ python3 cairn/init.py ~/Documents/MyVault
 It works on a new folder or on a vault you already use. It only creates files that don't exist, and it never overwrites or deletes anything. It writes:
 
 - the starter notes (`AGENTS.md`, `AI/` memory and skills, the task board, the journal, Goals, Traits, Where Things Go), with today's dates filled in;
-- `okf.config.json` in the repo (git-ignored), pointing at the vault;
+- `AI/okf.config.json` in the vault, your settings (it travels with the vault);
 - `<vault>/.claude/settings.json` with the edit-checker hooks, if the vault doesn't have one.
 
-From then on the indexer also restores any missing system file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, working memory, profile, skill registry) on each run, again never overwriting. It never creates user data such as boards or the journal.
+Then install the scripts into the vault: `python3 cairn/install.py ~/Documents/MyVault`. It copies them to `AI/Scripts/` with a lock file; run it again after you update Cairn. Don't edit the installed copies: the next install stops on a hand edit, and the health line flags it.
+
+When the indexer runs from a checkout it also restores any missing system file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, working memory, profile, skill registry) on each run, again never overwriting. It never creates user data such as boards or the journal.
 
 **Existing vault?** Point the config at your own folders instead of the starter ones: the board, the journal, the goals and traits notes. Anything you leave out is skipped.
 

@@ -389,5 +389,16 @@ class KeywordHint(unittest.TestCase):
             shutil.rmtree(d)
 
 
+
+class NoWorkaroundTest(unittest.TestCase):
+    def test_cfg_imported_directly(self):
+        """No fallback for an older okf_common (specs/vault-install.md)."""
+        for name in ("okf_search.py", "okf_embed.py", "okf_vectors.py"):
+            with open(os.path.join(ROOT, "cairn", name)) as fh:
+                src = fh.read()
+            self.assertIn("from okf_common import cfg", src)
+            self.assertNotIn("an older okf_common", src, name)
+
+
 if __name__ == "__main__":
     unittest.main()

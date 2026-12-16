@@ -123,11 +123,9 @@ class Init(unittest.TestCase):
         self.init = init
         self.root = tempfile.mkdtemp(prefix="okf-init-")
         self.vault = os.path.join(self.root, "vault")
-        self.saved = init.CONFIG
-        init.CONFIG = os.path.join(self.root, "okf.config.json")   # never the repo's own
+        self.config = init.config_path(self.vault)
 
     def tearDown(self):
-        self.init.CONFIG = self.saved
         shutil.rmtree(self.root)
 
     def run_init(self, dry_run=False):
@@ -140,7 +138,7 @@ class Init(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("would create AGENTS.md", text)
         self.assertFalse(os.path.exists(self.vault))
-        self.assertFalse(os.path.exists(self.init.CONFIG))
+        self.assertFalse(os.path.exists(self.config))
 
     def test_new_vault_gets_the_starter_notes_config_and_hooks(self):
         self.assertEqual(self.run_init()[0], 0)
@@ -149,9 +147,9 @@ class Init(unittest.TestCase):
                     "Wiki/4-Archives"):
             self.assertTrue(os.path.exists(os.path.join(self.vault, rel)), rel)
         self.assertFalse(os.path.exists(os.path.join(self.vault, "Wiki", "4-Archives", ".gitkeep")))
-        with open(self.init.CONFIG) as fh:
+        with open(os.path.join(self.vault, "AI", "okf.config.json")) as fh:
             config = json.load(fh)
-        self.assertEqual(config["vault"], self.vault)
+        self.assertNotIn("vault", config)  # found from where the scripts are installed
         self.assertNotIn("_readme", config)
         with open(os.path.join(self.vault, ".claude", "settings.json")) as fh:
             hooks = json.load(fh)["hooks"]

@@ -32,7 +32,7 @@ Run by cron every hour; `--dry-run` reports and moves nothing.
 The result goes to `<data dir>/sync_status.json`; okf_memory puts warnings in now.md and
 the log.md health line, so the next agent session sees them.
 
-Standard library only, Python 3.7+.
+Standard library only, Python 3.10+.
 """
 import datetime
 import filecmp

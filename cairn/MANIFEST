@@ -1,0 +1,20 @@
+# Files install.py copies into <vault>/AI/Scripts/ (specs/vault-install.md).
+# One file name per line. A "!" line is repo-only: never installed.
+# tests/test_install.py fails if any cairn/*.py is in neither list.
+okf_common.py
+okf_daemon.py
+okf_memory.py
+okf_search.py
+okf_embed.py
+okf_vectors.py
+okf_file_thoughts.py
+okf_scorecard.py
+okf_mind_review.py
+okf_sync_tidy.py
+okf_wiki_lint.py
+vault_guard.py
+backfill_fts.py
+bases_cards.py
+!init.py
+!install.py
+!new_project.py

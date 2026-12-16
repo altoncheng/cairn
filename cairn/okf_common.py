@@ -4,15 +4,15 @@ Where things live:
 
   OKF_VAULT_PATH  vault root. Default: the vault this folder sits in (when the scripts
                   are installed at <vault>/AI/Scripts), else the "vault" key in the config.
-  OKF_CONFIG      config file. Default: <vault>/AI/okf.config.json if the vault is known,
-                  else okf.config.json at the repo root (written by `init.py`, git-ignored).
+  OKF_CONFIG      config file. Default: <vault>/AI/okf.config.json if the vault is known
+                  (written by `init.py`), else okf.config.json at the repo root.
                   Every key is optional; DEFAULTS below describe the layout Cairn's
                   templates create.
   OKF_DATA_DIR    derived indexes, baselines, backups. Default: the config's "data_dir",
                   else a per-user folder outside the vault (see default_data_dir), so cloud
                   sync never copies the regenerable index to every device.
 
-Standard library only (Python 3.7+), so it runs under a bare system Python from cron.
+Standard library only (Python 3.10+).
 """
 import copy
 import json
@@ -140,6 +140,34 @@ def cfg(*keys):
     for k in keys:
         v = v[k]
     return v
+
+
+def cairn_health(scripts_dir=SCRIPTS_DIR):
+    """Health-line text for an installed Cairn (cairn.lock.json beside the scripts):
+    "cairn <version>", plus "cairn: N edited (names)" when installed files no longer
+    match the lock. "" when the scripts run from a checkout (no lock)."""
+    import hashlib
+    path = os.path.join(scripts_dir, "cairn.lock.json")
+    if not os.path.isfile(path):
+        return ""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lock = json.load(fh)
+    except (OSError, ValueError):
+        return "cairn: lock unreadable"
+    edited = []
+    for name, want in sorted(lock.get("files", {}).items()):
+        try:
+            with open(os.path.join(scripts_dir, name), "rb") as fh:
+                ok = hashlib.sha256(fh.read()).hexdigest() == want
+        except OSError:
+            ok = False
+        if not ok:
+            edited.append(name)
+    text = "cairn " + (lock.get("cairn_version") or "?")
+    if edited:
+        text += " · cairn: %d edited (%s)" % (len(edited), ", ".join(edited))
+    return text
 
 
 def rel(path):

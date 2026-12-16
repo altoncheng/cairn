@@ -1,0 +1,5 @@
+# Optional vector search (docs/vectors.md). Versions tested together; onnxruntime 1.23.2
+# is the last release with Intel-Mac wheels (Python 3.10-3.13).
+numpy==2.0.2
+onnxruntime==1.23.2
+tokenizers==0.22.2
