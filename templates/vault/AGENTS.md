@@ -5,14 +5,14 @@ You are working inside a personal second brain: an Obsidian vault that Cairn kee
 ## The three layers
 
 1. **Source of truth:** Markdown notes in `Wiki/` (PARA: 1-Projects, 2-Areas, 3-Resources, 4-Archives) and `Active/` (the task board and the journal). Frontmatter (`type`, `description`, `tags`) is the metadata.
-2. **Derived indexes:** a SQLite database outside the vault (`okf_brain.db` in the data folder: a `files` table plus `files_fts` full text), the root `index.md` and `log.md`. All of it is rebuilt by `okf_daemon.py` on a schedule. Don't hand-edit `index.md` or `log.md`.
+2. **Derived indexes:** a SQLite database outside the vault (`okf_brain.db` in the data folder: a `files` table plus `files_fts` full text), the root `AI/System/index.md` and `AI/System/log.md`. All of it is rebuilt by `okf_daemon.py` on a schedule. Don't hand-edit those two.
 3. **Instructions and memory:** the `AI/` folder only. `AI/Memory/now.md` (generated every run: active projects, the inbox, recent edits, stale-memory flags), `AI/Memory/working_memory.md` (facts that change over weeks; each section has a verified date), `AI/Memory/profile_light.md` (slow: who the owner is and how to work with them). Reusable workflows: `AI/Skills/`, listed in `AI/Skills/skill_registry.md`.
 
 ## Boot sequence (keep it under ~1,000 tokens after this file)
 
 1. This file.
 2. `AI/Memory/profile_light.md`: how to behave.
-3. The first lines of `log.md`: `> last_run:` (older than a week means the index may be stale; prefer grep) and `> health:` (stale memory, AI mode).
+3. The first lines of `AI/System/log.md`: `> last_run:` (older than a week means the index may be stale; prefer grep) and `> health:` (stale memory, AI mode).
 4. `AI/Memory/now.md`: what's active right now.
 5. Only if the task needs it: the matching section of `working_memory.md`, or one skill from `skill_registry.md`.
 

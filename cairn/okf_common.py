@@ -30,12 +30,15 @@ REPO_CONFIG = os.path.join(os.path.dirname(SCRIPTS_DIR), CONFIG_NAME)
 DEFAULTS = {
     "data_dir": "",
     "memory_dir": "AI/Memory",
+    "system_dir": "AI/System",              # generated index.md, log.md, log_archive.md
+    "budget_note": "AI/System/Context Budget.md",  # token budgets per instruction file; "" = off
     "projects_dir": "~/Code",               # where new_project.py puts new repos
     "board": {
         "name": "Tasks",                    # the `board:` property of its cards
         "dir": "Active/Tasks",              # card folder (Bases board: <dir>.base beside it)
         "inbox_column": "Next actions",
         "projects_column": "Projects",
+        "routed_labels": ["thought", "proposed", "approve"],  # cards a script moves: not tasks
     },
     "journal": {
         "file": "Active/Journal.md",        # dated "## MM/DD/YYYY" entries
@@ -77,6 +80,8 @@ DEFAULTS = {
     },
     "lint": {
         "orphan_roots": ["Wiki/1-Projects/", "Wiki/2-Areas/"],
+        "routes_file": "",                  # JSON {"routes": {label: {"file": note}}} of notes a
+                                            # card router fills: they may be empty or unlinked
     },
     "sync": {
         "config_dirs": [".obsidian"],       # add ".obsidian-windows" if Windows uses its own

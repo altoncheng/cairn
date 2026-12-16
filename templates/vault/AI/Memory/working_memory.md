@@ -10,7 +10,7 @@ tags:
 Facts that change over weeks to months. Every agent reads and writes this file, so a fact learned in one tool is known in all of them.
 
 **Rules for agents**
-- Read only the sections your task touches; `now.md` and the `> health:` line in `log.md` list stale ones.
+- Read only the sections your task touches; `now.md` and the `> health:` line in `AI/System/log.md` list stale ones.
 - **Stale section + your task touches it:** re-read its sources, fix the facts, set `verified` to today.
 - **Learned a durable fact or preference?** Write it here (or in `profile_light.md` if it's slow-changing behavior).
 - Freshness line, directly under each heading: `> verified YYYY-MM-DD · review every N days · sources: [[Note]], [[Folder/Note]]`. A section is stale when a source changed after the verified date, a source is missing, or the review period has passed.

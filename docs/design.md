@@ -33,7 +33,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 ## 2. Three layers of data
 
 1. **Source of truth:** Markdown notes. Frontmatter (`type`, `description`, `tags`) is the metadata.
-2. **Derived indexes:** a SQLite database, the root `index.md` and `log.md`. All regenerable from layer 1.
+2. **Derived indexes:** a SQLite database, plus `index.md` and `log.md` in `AI/System/` (config `system_dir`; at the vault root until 2026-12-15). All regenerable from layer 1.
 3. **Instructions and memory:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/`.
 
 Derived data lives **outside the vault**, in a per-user data folder. A synced vault would otherwise copy a regenerable 100 MB index to every device, and the vault's full text would sit in a path that a git repo or a sync client can see.
@@ -48,7 +48,7 @@ Runs on a schedule (every 6 hours). For each note it compares a hash of the body
 
 Kanban card notes are indexed (`type = 'Kanban Card'`, the column in `description`) but never described or rewritten. Non-Markdown files are indexed by name as `Asset: ...`. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` at the vault root are skipped.
 
-Each run then writes `index.md` (one line per note, boards collapsed to a count), `now.md`, the weekly card's scorecard, and the health line at the top of `log.md`; and restores any missing system file from the starter vault (`AGENTS.md`, the stubs, `working_memory.md`, `profile_light.md`, `skill_registry.md`). It never creates boards, the journal or other user notes.
+Each run then writes `AI/System/index.md` (one line per note, boards collapsed to a count), `now.md`, the weekly card's scorecard, and the health line at the top of `log.md`; and restores any missing system file from the starter vault (`AGENTS.md`, the stubs, `working_memory.md`, `profile_light.md`, `skill_registry.md`). It never creates boards, the journal or other user notes.
 
 ### 3.2 Search, C2
 
@@ -188,7 +188,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | Traits | `### Name` items under `## Active`, each with a `**What:**` line |
 | Working memory sections | `## Title`, then `> verified YYYY-MM-DD · review every N days · sources: [[A]], [[B]]` |
 | Coming up | `- YYYY-MM-DD: what` bullets under working memory's `## Coming up` |
-| Health line | first lines of `log.md`: `> last_run: …` and `> health: …` |
+| Health line | first lines of `AI/System/log.md`: `> last_run: …` and `> health: …`; the health part lists memory, AI mode, sync, the context budget (`okf_budget.py`, from the budget note), vectors and the installed Cairn version |
 
 ### 4.5 Database
 

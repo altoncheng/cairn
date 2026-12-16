@@ -2,6 +2,7 @@
 # One file name per line. A "!" line is repo-only: never installed.
 # tests/test_install.py fails if any cairn/*.py is in neither list.
 okf_common.py
+okf_budget.py
 okf_daemon.py
 okf_memory.py
 okf_search.py

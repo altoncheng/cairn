@@ -462,7 +462,7 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
     return "\n".join(head) + "\n" + text.rstrip() + "\n"
 
 
-ROUTED_LABELS = ("thought", "proposed", "approve")
+ROUTED_LABELS = tuple(l.lower() for l in cfg("board", "routed_labels"))
 
 
 def write_now(vault=VAULT_PATH, today=None):
@@ -476,9 +476,10 @@ def write_now(vault=VAULT_PATH, today=None):
     return stale
 
 
-def health_line(stale, ai_mode, sync=None, vectors="", cairn=""):
-    """One line for the top of log.md, read by agents at boot. vectors: okf_vectors.health();
-    cairn: okf_common.cairn_health() (installed version and hand edits)."""
+def health_line(stale, ai_mode, sync=None, vectors="", cairn="", budget=""):
+    """One line for the top of log.md, read by agents at boot. budget: okf_budget.health_part()
+    ("context 6.6k/7.5k"); vectors: okf_vectors.health(); cairn: okf_common.cairn_health()
+    (installed version and hand edits)."""
     if stale:
         memory = "%d stale (%s)" % (len(stale), "; ".join(t for t, _ in stale))
     else:
@@ -487,6 +488,8 @@ def health_line(stale, ai_mode, sync=None, vectors="", cairn=""):
     if sync is not None:
         problems = len(sync.get("warnings") or []) + bool(sync.get("identical_twins"))
         line += " · sync " + ("PROBLEM, see now.md" if problems else "ok")
+    if budget:
+        line += " · " + budget
     if vectors:
         line += " · " + vectors
     if cairn:

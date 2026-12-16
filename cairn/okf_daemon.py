@@ -32,7 +32,8 @@ _ai_calls = 0
 # live outside the vault: they are regenerable and per-machine, and cloud sync
 # would copy 100MB+ of them to every device.
 DB_FILE = os.path.join(DATA_DIR, 'okf_brain.db')
-LOG_FILE = os.path.join(VAULT_PATH, 'log.md')
+SYSTEM_DIR = os.path.join(VAULT_PATH, *cfg("system_dir").split("/"))  # generated files
+LOG_FILE = os.path.join(SYSTEM_DIR, 'log.md')
 
 EXCLUDED_DIRS = set(cfg("index", "exclude_dirs"))
 EXCLUDED_FILES = set(cfg("index", "exclude_files"))
@@ -353,7 +354,8 @@ def rebuild_master_index(conn):
         parts.extend(sorted(sections[folder]))
         parts.append("")
 
-    index_path = os.path.join(VAULT_PATH, 'index.md')
+    os.makedirs(SYSTEM_DIR, exist_ok=True)
+    index_path = os.path.join(SYSTEM_DIR, 'index.md')
     with open(index_path, 'w', encoding='utf-8') as file:
         file.write("\n".join(parts))
 
@@ -406,6 +408,7 @@ def cleanup_orphans(conn, valid_files):
 
 def update_log(processed_files):
     if not processed_files: return
+    os.makedirs(SYSTEM_DIR, exist_ok=True)
     log_content = ""
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     if len(processed_files) > 10:
@@ -425,7 +428,7 @@ def update_log(processed_files):
     # Rotate log if it gets too large
     lines = existing.split('\n')
     if len(lines) > 200:
-        archive_path = os.path.join(VAULT_PATH, 'log_archive.md')
+        archive_path = os.path.join(SYSTEM_DIR, 'log_archive.md')
         active_lines = lines[:100]
         archived_lines = lines[100:]
         
@@ -446,6 +449,7 @@ def stamp_last_run(health=None):
         stamp += health + "\n"
     stamp += "\n"
     existing = ""
+    os.makedirs(SYSTEM_DIR, exist_ok=True)
     if os.path.exists(LOG_FILE):
         with open(LOG_FILE, 'r', encoding='utf-8') as f:
             existing = f.read()
@@ -524,8 +528,14 @@ def main():
             vectors = okf_vectors.health(DB_FILE)
         except Exception as e:  # never let the optional part break the health line
             vectors = "vectors check failed (%s)" % type(e).__name__
+        try:
+            import okf_budget
+            budget = okf_budget.health_part(okf_budget.write_current())
+        except Exception as e:  # a broken budget note never breaks the health line
+            print(f"  context budget failed: {e}")
+            budget = "context budget failed"
         health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status(), vectors,
-                                        cairn_health())
+                                        cairn_health(), budget)
     except Exception as e:
         print(f"  now.md failed: {e}")
         health = f"> health: now.md failed ({type(e).__name__}) · descriptions {ai_mode()}"
