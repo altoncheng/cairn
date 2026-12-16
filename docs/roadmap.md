@@ -9,8 +9,8 @@ Where Cairn is headed, in milestones. Each milestone has a test for when it's do
 Show that the system beats an agent with the same notes and its own built-in memory, by enough to be worth the setup. This tests the brief's riskiest assumption, so it comes before any new feature.
 
 - Repeat the evaluation (three runs per task in each condition) and publish `docs/evaluation.md`, saying plainly where the system didn't help. Judge value per token, not tokens alone: cost per correct answer, accuracy against tokens, and reruns with one piece removed at a time, so the context budget knows which instructions earn their tokens. (queue 1)
-- A CI job that sets up a fresh vault and runs every script on it. (queue 2)
-- Pin CI actions to exact versions. (queue 3)
+- ~~A CI job that sets up a fresh vault and runs every script on it. (queue 2)~~ Built 2026-12-15 ([spec](../specs/fresh-setup.md)).
+- ~~Pin CI actions to exact versions. (queue 3)~~ Done 2026-12-15, with Dependabot.
 
 **Done when:** the repeated evaluation shows a clear gain over built-in memory, or Cairn is cut down to the parts that did help, as the brief's kill criteria say.
 
@@ -22,7 +22,7 @@ Cairn is what the owner's own vault actually runs, so every daily use tests it.
 
 - ~~The owner's vault runs Cairn's scripts instead of its own copies. (queue 4)~~ Cut over 2026-12-15 ([spec](../specs/vault-install.md)); the two-week watch ends 2026-12-29.
 - A global instruction layer: one rules file every agent session loads, wherever it starts. (queue 9)
-- ~~A tidy vault root: generated files and the filing map in `AI/System/`. (queue 10)~~ Done 2026-12-15 (`system_dir`).
+- ~~A tidy vault root: generated files and the filing map in `AI/System/`. (queue 10)~~ Generated files done 2026-12-15 (`system_dir`); the starter's filing map still sits in `Wiki/`.
 - ~~A context budget: instruction files measured on every run, overruns flagged in the health line. (queue 12)~~ Done 2026-12-15 (`okf_budget.py`).
 
 **Done when:** the owner's vault has run only Cairn code for two weeks, with no lost notes and no fixes made outside the repo.

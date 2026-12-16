@@ -8,6 +8,8 @@
 !.githooks/pre-commit
 !.github/workflows/*.yml
 !scripts/privacy_scan.py
+!scripts/fresh_setup_check.py
+!.github/dependabot.yml
 
 # Docs and code (added one at a time as they're generalized)
 !README.md

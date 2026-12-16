@@ -38,20 +38,20 @@ When the indexer runs from a checkout it also restores any missing system file (
 ## 4. The edit checker
 
 ```bash
-python3 cairn/vault_guard.py --init     # first baseline
-python3 cairn/vault_guard.py            # strict check of every watched note
+python3 "<vault>/AI/Scripts/vault_guard.py" --init     # first baseline
+python3 "<vault>/AI/Scripts/vault_guard.py"            # strict check of every watched note
 ```
 
 The hooks `init` wrote are:
 
 ```json
 {"hooks": {
-  "PreToolUse":  [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"<repo>/cairn/vault_guard.py\" --hook"}]}],
-  "PostToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 \"<repo>/cairn/vault_guard.py\" --hook"}]}]
+  "PreToolUse":  [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/AI/Scripts/vault_guard.py\" --hook"}]}],
+  "PostToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/AI/Scripts/vault_guard.py\" --hook"}]}]
 }}
 ```
 
-If your vault already had `.claude/settings.json`, add them yourself. Accept an intended change with `python3 cairn/vault_guard.py --accept "<vault-relative path>"`.
+If your vault already had `.claude/settings.json`, add them yourself. Accept an intended change with `python3 "<vault>/AI/Scripts/vault_guard.py" --accept "<vault-relative path>"`.
 
 ### If the vault is a git repo
 
@@ -69,21 +69,21 @@ It blocks keys, tokens and never-commit files (databases, plus `secrets.never_co
 claude setup-token
 ```
 
-Put the token it prints in `cairn/.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (git-ignored). Without it, everything runs; notes just don't get AI descriptions and Thought cards aren't proposed homes.
+Put the token it prints in `<vault>/AI/Scripts/.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (keep it out of any git repo; `secret_scan.py` blocks it). Without it, everything runs; notes just don't get AI descriptions and Thought cards aren't proposed homes.
 
 ## 6. Run it, then schedule it
 
 ```bash
-python3 cairn/okf_daemon.py
+python3 "<vault>/AI/Scripts/okf_daemon.py"
 ```
 
 Then `crontab -e` (on Windows, Task Scheduler):
 
 ```
-0 */6 * * *  python3 "<repo>/cairn/okf_daemon.py"
-*/30 * * * * python3 "<repo>/cairn/okf_file_thoughts.py"
-0 * * * *    python3 "<repo>/cairn/okf_sync_tidy.py"
-0 3 1 * *    python3 "<repo>/cairn/okf_wiki_lint.py"
+0 */6 * * *  python3 "<vault>/AI/Scripts/okf_daemon.py"
+*/30 * * * * python3 "<vault>/AI/Scripts/okf_file_thoughts.py"
+0 * * * *    python3 "<vault>/AI/Scripts/okf_sync_tidy.py"
+0 3 1 * *    python3 "<vault>/AI/Scripts/okf_wiki_lint.py"
 ```
 
 `init` prints these with your paths filled in. Every script that changes notes takes `--dry-run`.
@@ -102,7 +102,11 @@ Then `crontab -e` (on Windows, Task Scheduler):
 python3 -m unittest discover -s tests -v
 ```
 
-Every test runs in a throwaway vault and data folder with AI turned off, so it never touches yours.
+Every test runs in a throwaway vault and data folder with AI turned off, so it never touches yours. One of them is the fresh-setup check, which you can also run on its own (Python 3.10+): it follows this guide on an empty vault and runs every installed script.
+
+```bash
+python3 scripts/fresh_setup_check.py
+```
 
 ## Optional: a growth game
 

@@ -1,0 +1,180 @@
+"""Fresh-setup check: follow docs/setup.md on a throwaway vault and run every installed script.
+
+    python3 scripts/fresh_setup_check.py          # exit 0 if every step passes
+    python3 scripts/fresh_setup_check.py --keep   # keep the temp folder to look at
+
+Runs init.py, install.py (twice), then the installed copies in <vault>/AI/Scripts/ the way
+cron does: no OKF_VAULT_PATH or OKF_CONFIG, so each script must find the vault from where it
+sits. AI is off. Spec: specs/fresh-setup.md. Standard library only (the daemon needs PyYAML).
+"""
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class StepFailed(Exception):
+    pass
+
+
+class Check:
+    def __init__(self, root):
+        self.root = root
+        self.vault = os.path.join(root, "My Vault")       # a space, like most real vault paths
+        self.data = os.path.join(root, "data")
+        self.scripts = os.path.join(self.vault, "AI", "Scripts")
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("OKF_VAULT_PATH", "OKF_CONFIG", "OKF_ENV_FILE")}
+        env.update(OKF_DATA_DIR=self.data, CLAUDE_CODE_OAUTH_TOKEN="",
+                   OKF_CLAUDE_BIN=os.path.join(root, "no-claude"),
+                   GIT_AUTHOR_NAME="check", GIT_AUTHOR_EMAIL="check@example.com",
+                   GIT_COMMITTER_NAME="check", GIT_COMMITTER_EMAIL="check@example.com",
+                   # git hooks call `python3`: make it this Python, as setup-python does in CI
+                   PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
+        self.env = env
+
+    def run(self, cmd, cwd=None):
+        r = subprocess.run(cmd, cwd=cwd or self.root, env=self.env, capture_output=True,
+                           text=True, timeout=300)
+        out = r.stdout + r.stderr
+        if r.returncode != 0 or "Traceback (most recent call last)" in out:
+            raise StepFailed("exit %d\n%s" % (r.returncode, out))
+        return out
+
+    def repo(self, script, *args):
+        return self.run([sys.executable, os.path.join(REPO, "cairn", script), *args])
+
+    def installed(self, script, *args):
+        return self.run([sys.executable, os.path.join(self.scripts, script), *args], cwd=self.vault)
+
+    def git(self, *args):
+        return self.run(["git", "-C", self.vault, *args])
+
+
+def _snapshot(folder):
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        p = os.path.join(folder, name)
+        if os.path.isfile(p):
+            with open(p, "rb") as fh:
+                out[name] = fh.read()
+    return out
+
+
+def init(c):
+    os.makedirs(c.data)
+    c.repo("init.py", c.vault)
+
+
+def install(c):
+    c.repo("install.py", c.vault)
+    if not os.path.isfile(os.path.join(c.scripts, "cairn.lock.json")):
+        raise StepFailed("no cairn.lock.json after install")
+
+
+def install_again(c):
+    before = _snapshot(c.scripts)
+    c.repo("install.py", c.vault)
+    changed = [n for n, b in _snapshot(c.scripts).items() if before.get(n) != b]
+    if changed:
+        raise StepFailed("a second install changed: %s" % ", ".join(changed))
+
+
+def guard_baseline(c):
+    c.installed("vault_guard.py", "--init")
+
+
+def daemon(c):
+    c.installed("okf_daemon.py")
+    for rel in ("AI/Memory/now.md", "AI/System/index.md", "AI/System/log.md"):
+        if not os.path.isfile(os.path.join(c.vault, rel)):
+            raise StepFailed("daemon did not write %s" % rel)
+    with open(os.path.join(c.vault, "AI/System/log.md"), encoding="utf-8") as fh:
+        health = [l for l in fh.read().splitlines() if l.startswith("> health:")]
+    if not health or "cairn " not in health[0]:
+        raise StepFailed("health line missing or without 'cairn <version>': %r" % health)
+    db = sqlite3.connect(os.path.join(c.data, "okf_brain.db"))
+    try:
+        n = db.execute("SELECT count(*) FROM files WHERE filepath LIKE '%.md'").fetchone()[0]
+    finally:
+        db.close()
+    if n < 5:
+        raise StepFailed("index holds %d notes; the starter vault has more" % n)
+
+
+def daemon_again(c):
+    c.installed("okf_daemon.py")
+
+
+def filer(c):
+    c.installed("okf_file_thoughts.py")
+
+
+def sync_tidy(c):
+    c.installed("okf_sync_tidy.py")
+
+
+def wiki_lint(c):
+    c.installed("okf_wiki_lint.py")
+
+
+def mind_review(c):
+    c.installed("okf_mind_review.py", "--status")
+
+
+def search(c):
+    out = c.installed("okf_search.py", "--no-vectors", "where things go")
+    if "Where Things Go" not in out:
+        raise StepFailed("search did not find the starter map:\n" + out)
+
+
+def git_and_hook(c):
+    c.git("init", "-q")
+    c.installed("secret_scan.py", "--install-hook")
+    c.git("add", "-A")
+    c.git("commit", "-q", "-m", "fresh vault")       # runs the hook; a block fails the step
+
+
+def guard_strict(c):
+    c.installed("vault_guard.py")
+
+
+STEPS = [init, install, install_again, guard_baseline, daemon, daemon_again, filer,
+         sync_tidy, wiki_lint, mind_review, search, git_and_hook, guard_strict]
+
+
+def run(steps=STEPS, root=None, log=print):
+    """Run the steps in order; return 0 if all pass, 1 at the first failure."""
+    c = Check(root or tempfile.mkdtemp(prefix="cairn-fresh-"))
+    for i, step in enumerate(steps, 1):
+        name = step.__name__.replace("_", " ")
+        try:
+            step(c)
+        except (StepFailed, subprocess.TimeoutExpired) as e:
+            log("FAIL %2d. %s\n%s" % (i, name, e))
+            return 1
+        log("ok   %2d. %s" % (i, name))
+    log("fresh setup: all %d steps passed" % len(steps))
+    return 0
+
+
+def main():
+    if sys.version_info < (3, 10):
+        sys.exit("fresh setup: needs Python 3.10+ (this is %d.%d)" % sys.version_info[:2])
+    root = tempfile.mkdtemp(prefix="cairn-fresh-")
+    try:
+        code = run(root=root)
+    finally:
+        if "--keep" in sys.argv:
+            print("kept: %s" % root)
+        else:
+            shutil.rmtree(root, ignore_errors=True)
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+# Keeps the pinned CI actions current: weekly pull requests the owner reviews (queue 3).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
