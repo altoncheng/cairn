@@ -40,6 +40,7 @@ INBOX = cfg("board", "inbox_column")
 PROJECTS = cfg("board", "projects_column")
 JOURNAL_FILE = rel(cfg("journal", "file"))
 GAME_DIR = rel(cfg("growth", "game_dir"))        # optional growth game; "" = none
+GAME = cfg("growth", "game_name")                # its name in the text, e.g. "My Game"; "" = none
 CAMPS_DIR = os.path.join(GAME_DIR, "Camps") if GAME_DIR else ""
 
 NOW_CHAR_CAP = 1600          # ~400 tokens
@@ -401,7 +402,7 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
             week, bottleneck, refill = camp
             extra = "".join(["; bottleneck " + bottleneck if bottleneck else "",
                              "; refill: " + _short(refill, 60) if refill else ""])
-            lines.append("- Latest camp: week of %s%s" % (week, extra))
+            lines.append("- Latest %scamp: week of %s%s" % (GAME + " " if GAME else "", week, extra))
         recent = recent_notes(vault, today, limit=n_recent)
         if recent:
             lines.append("- Wiki notes edited this week: " + ", ".join(_short(n, 40) for n in recent))
@@ -423,7 +424,7 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
     def practice_lines():
         if not active_practices:
             return []
-        lines = ["## Traits (ongoing, not tasks)"]
+        lines = ["## Traits (ongoing, not tasks%s)" % ("; %s tracks them" % GAME if GAME else "")]
         lines += ["- %s: %s" % (n, _short(w, 70)) if w else "- " + n for n, w in active_practices]
         return lines
 

@@ -420,6 +420,16 @@ class Daemon(Sandbox):
         self.assertIn("zebra", body)
         self.assertIn(blob, self.read("Wiki/pic.md"), "the note itself is never changed")
 
+    def test_root_rules_files_never_indexed_by_daemon_or_backfill(self):
+        self.write("AGENTS.md", "# Rules\nzebra rules\n")
+        self.write("Wiki/AGENTS.md", "a note that happens to share the name, zebra\n")
+        for script in ("okf_daemon.py", "backfill_fts.py"):
+            r = self.run_script(script)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            paths = [p for (p,) in self.db("SELECT filepath FROM files")]
+            self.assertNotIn("AGENTS.md", paths, script)
+            self.assertIn("Wiki/AGENTS.md", paths, script)
+
     def test_pasted_images_left_out_of_search_index(self):
         self.write("Wiki/pics.md", "deck notes zebra ![x](data:image/png;base64,iVBORw0KGgoeaTAAAA==) end\n")
         r = self.run_script("okf_daemon.py")
@@ -701,6 +711,18 @@ class Scorecard(Sandbox):
         self.assertIn("[open the camp](obsidian://game?screen=camp)", text)
         later = datetime.datetime(2026, 12, 13, 23, 0)
         self.assertFalse(self.s.write_card_template(self.vault, self.today, later, self.data, []))
+
+    def test_game_name_appears_in_the_card_and_quests(self):
+        import okf_memory
+        saved = okf_memory.GAME
+        okf_memory.GAME = "Quest Log"
+        try:
+            body = self.s.build_body(self.vault, self.today, None, self.data, [])
+            quests = self.s.quests_text(self.vault, self.today, None, self.data, [])
+        finally:
+            okf_memory.GAME = saved
+        self.assertIn("Make this week's Quest Log camp", body)
+        self.assertIn("type: Quest Log Main Quests", quests)
 
     def test_card_without_a_game_asks_for_a_journal_line(self):
         saved = self.s.GAME_DIR

@@ -9,7 +9,7 @@ import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
+from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -37,7 +37,6 @@ LOG_FILE = os.path.join(SYSTEM_DIR, 'log.md')
 
 EXCLUDED_DIRS = set(cfg("index", "exclude_dirs"))
 EXCLUDED_FILES = set(cfg("index", "exclude_files"))
-ROOT_INSTRUCTIONS = {'AGENTS.md', 'CLAUDE.md', 'GEMINI.md'}
 
 # Non-Markdown files that can't hold YAML frontmatter get sidecar metadata in the
 # DB only (searchable by filename via FTS, listed in directory indexes).

@@ -50,10 +50,11 @@ DEFAULTS = {
         "lessons": "",                               # a long-running "who I am" note, if any
         "game_dir": "",                              # optional growth game (camps); "" = none
         "camp_link": "",                             # link that opens the game's camp, e.g. obsidian://...
+        "game_name": "",                             # the game's name in now.md and the card; "" = "the camp"
     },
     "index": {
         "exclude_dirs": [".git", ".obsidian", ".Trash", "venv", "__pycache__", "node_modules", "logs"],
-        "exclude_files": [".env", "credentials.json", "token.json"],
+        "exclude_files": [".env", "credentials.json", "token.json", "cairn.lock.json"],
     },
     "guard": {
         "watched": ["Wiki/", "Active/"],
@@ -145,6 +146,11 @@ def cfg(*keys):
     for k in keys:
         v = v[k]
     return v
+
+
+# Rules files at the vault root: agents read them directly, so the index never holds or
+# AI-describes them (the daemon and backfill_fts both skip them).
+ROOT_INSTRUCTIONS = frozenset({"AGENTS.md", "CLAUDE.md", "GEMINI.md"})
 
 
 def cairn_health(scripts_dir=SCRIPTS_DIR):

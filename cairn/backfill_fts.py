@@ -17,7 +17,7 @@ import hashlib
 import datetime
 import sqlite3
 
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, strip_data_uris
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, strip_data_uris, ROOT_INSTRUCTIONS
 
 # Derived indexes live outside the vault (see okf_common.py).
 DB_FILE = os.path.join(DATA_DIR, 'okf_brain.db')
@@ -50,6 +50,8 @@ def main():
                 continue
             if fname in ('index.md', 'log.md', 'log_archive.md'):
                 continue
+            if root == VAULT_PATH and fname in ROOT_INSTRUCTIONS:
+                continue  # rules files: agents read them directly, never indexed
             fpath = os.path.join(root, fname)
             rel_path = os.path.relpath(fpath, VAULT_PATH)
             stats['seen'] += 1

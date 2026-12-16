@@ -116,4 +116,33 @@ Review (2026-12-15, an independent Sonnet reviewer, 12 findings): added the vaul
 
 ## Results
 
-(Filled in during the build: the drift sorting per file, the matching-results comparison, the cutover log.)
+### Drift sorting (2026-12-15)
+
+Every vault-only change in the 10 diverged scripts, sorted:
+
+| Script | Ported into Cairn (general, behind config) | Owner config (personal, stays in the vault) | Obsolete or wording only |
+|---|---|---|---|
+| `okf_common` | nothing new: Cairn's version is a superset | | docstrings |
+| `okf_daemon` | generated files in `system_dir` (`AI/System`); context budget in the health line (`okf_budget.py` joins Cairn) | excluded folders | removing a legacy `.okf_state.json`; the owner's game name (now `growth.game_name`) |
+| `okf_memory` | routed card labels (`board.routed_labels`); game name in `now.md` | board, journal, growth paths; the router's labels | |
+| `okf_scorecard` | game name on the card and Main Quests | measures, repos, applications glob, camp link | the vault's fixed layout and its static Body line (Cairn's layout is config-driven) |
+| `okf_wiki_lint` | notes a card router fills may be empty or unlinked (`lint.routes_file`) | the router's routes file | |
+| `vault_guard` | nothing new: same baseline format; Cairn's is ahead (Bash-edit stamps) | skip names, own-writing notes | docstrings and messages |
+| `okf_file_thoughts` | nothing new (`split_card` is identical) | board, roots, skip parts | |
+| `okf_sync_tidy`, `okf_mind_review`, `backfill_fts` | nothing new | config folders, phone-only plugins, journal and lessons paths, excluded folders | docstrings |
+
+The vault's test suite (78 cases): 72 already in Cairn by name; the other 6 (pasted images in the index, the growth game's Main Quests under its old name, four context-budget cases) are ported. So the whole vault suite retires at cutover.
+
+### Matching results (2026-12-15)
+
+A snapshot of the vault (1,838 notes plus `.base`, `.json` and config files; 47 MB) ran once with the vault's copies under `/usr/bin/python3` 3.7 and once with the installed Cairn copy under Python 3.9, AI off, each with its own data folder.
+
+- **Same:** `now.md` (only the timestamp), index rows apart from the items below, the health line (plus `cairn <version>`), mind review with the real bookmark (116 lines, byte for byte), the filer dry run, sync tidy, wiki lint findings, and the edit checker: the same 32 findings on the untouched copy, and the same verdicts on an appended line (pass), a dropped bullet (blocked) and a conflict copy (blocked).
+- **Expected differences:**
+  1. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` at the vault root are no longer indexed (Cairn's rule: agents read them directly). Two search results swap places as a result.
+  2. The weekly card's five scorecard lines use Cairn's config-driven layout; the vault's static "Body: <weekly plan>" line becomes "Body: no measure yet".
+  3. The Main Quests note loses its `my-game` tag and two wording details; the game's plugin finds it by path, so the Sheet is unaffected.
+  4. The wiki health report gains Cairn's "Images pasted as text" section (two notes).
+- **Bug found and fixed:** Cairn's `backfill_fts.py` indexed the root rules files as "Unknown" while the daemon skips them; both now share `okf_common.ROOT_INSTRUCTIONS`, with a test.
+- **Pre-existing, not changed:** the index hashes note bodies only, so a frontmatter-only change (like the Main Quests type) shows in the index after the next body change.
+- **Incident:** the snapshot copy briefly included `credentials.json` and `token.json` (an include rule for `.json` matched before the exclude). They were never read and were deleted from both copies at once.
