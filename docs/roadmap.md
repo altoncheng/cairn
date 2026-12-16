@@ -20,10 +20,10 @@ Show that the system beats an agent with the same notes and its own built-in mem
 
 Cairn is what the owner's own vault actually runs, so every daily use tests it.
 
-- The owner's vault runs Cairn's scripts instead of its own copies. (queue 4)
+- ~~The owner's vault runs Cairn's scripts instead of its own copies. (queue 4)~~ Cut over 2026-12-15 ([spec](../specs/vault-install.md)); the two-week watch ends 2026-12-29.
 - A global instruction layer: one rules file every agent session loads, wherever it starts. (queue 9)
-- A tidy vault root: generated files and the filing map in `AI/System/`. (queue 10)
-- A context budget: instruction files measured on every run, overruns flagged in the health line. (queue 12)
+- ~~A tidy vault root: generated files and the filing map in `AI/System/`. (queue 10)~~ Done 2026-12-15 (`system_dir`).
+- ~~A context budget: instruction files measured on every run, overruns flagged in the health line. (queue 12)~~ Done 2026-12-15 (`okf_budget.py`).
 
 **Done when:** the owner's vault has run only Cairn code for two weeks, with no lost notes and no fixes made outside the repo.
 

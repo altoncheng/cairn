@@ -6,7 +6,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
 
 ## What it needs
 
-- Python 3.10 or newer (on an Intel Mac, 3.10–3.13: ONNX Runtime's last Intel-Mac builds are 1.23.x) with three libraries: `numpy`, `onnxruntime` and `tokenizers` (about 60 MB installed).
+- Python 3.10 or newer (on an Intel Mac, 3.10–3.13: ONNX Runtime's last Intel-Mac builds are 1.23.x; Homebrew no longer has ready-built Python for Intel Macs, so use python.org's installer or an existing Homebrew Python) with three libraries: `numpy`, `onnxruntime` and `tokenizers` (about 60 MB installed).
 - The `all-MiniLM-L6-v2` model in ONNX form (about 90 MB; Apache 2.0, from the sentence-transformers project).
 - A few minutes for the first build. After that, a build takes seconds, because only changed notes are embedded again.
 

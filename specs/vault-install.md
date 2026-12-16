@@ -1,6 +1,6 @@
 # Spec: Install Cairn into the vault
 
-- **Status:** Agreed (2026-12-15; building)
+- **Status:** Built and cut over (2026-12-15); the two-week watch runs to 2026-12-29
 - **Date:** 2026-12-15
 - **Serves:** every journey in `docs/brief.md`: they all run on these scripts. Most directly 2 (ask and get today's answer) and 6 (instructions that keep up), which break first when the scripts the vault runs drift from the ones that are tested.
 - **Door:** one-way. It replaces the scripts the owner's cron runs every 30 minutes to 6 hours, changes where the config lives, and sets the install format other vaults will depend on.
@@ -146,3 +146,12 @@ A snapshot of the vault (1,838 notes plus `.base`, `.json` and config files; 47 
 - **Bug found and fixed:** Cairn's `backfill_fts.py` indexed the root rules files as "Unknown" while the daemon skips them; both now share `okf_common.ROOT_INSTRUCTIONS`, with a test.
 - **Pre-existing, not changed:** the index hashes note bodies only, so a frontmatter-only change (like the Main Quests type) shows in the index after the next body change.
 - **Incident:** the snapshot copy briefly included `credentials.json` and `token.json` (an include rule for `.json` matched before the exclude). They were never read and were deleted from both copies at once.
+
+### Cutover log (2026-12-15)
+
+- **Python:** Homebrew no longer builds ready-made packages for Intel Macs (it would compile `python@3.13` and its libraries from source), so the venv at `<data dir>/venv` was built on Homebrew's `python@3.10` 3.10.5, Cairn's supported minimum (onnxruntime 1.23.2, numpy 2.0.2, tokenizers 0.22.2, pyyaml). 3.10 is past its security support, so this is debt: rebuild the venv on 3.13 from python.org's installer (it runs on Intel) when the owner installs it. Only the venv changes; cron and the hook point at `<data dir>/venv/bin/python`.
+- **Backups:** crontab in `<data dir>/backups/crontab-before-cairn-2026-12-15`, the hook in `vault_guard_hook-before-cairn.sh`, the vault's 14 own copies in `backups/install-2026-12-15-183044/` with its `restore.sh`.
+- **Installed:** Cairn 828e9c1, 15 files, with `--overwrite`. The hook uses the venv Python, else `python3`; the 5 `AI/Scripts` cron lines use the venv; other cron jobs are unchanged.
+- **Vault tests:** `AI/Scripts/tests/` removed (every case lives in Cairn's suite).
+- **Checks on the live vault:** daemon exit 0 (health line `cairn 828e9c1`; it dropped the root rules files from the index as designed), vectors caught up 8 notes, search answers, sync-tidy and filer dry runs exit 0, the edit checker reports only the known findings, Cairn's 187 tests pass on the venv with none skipped.
+- **Undo:** `sh "<data dir>/backups/install-2026-12-15-183044/restore.sh"`, then `crontab "<data dir>/backups/crontab-before-cairn-2026-12-15"`.
