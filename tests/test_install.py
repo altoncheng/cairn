@@ -171,6 +171,16 @@ class InstallTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.scripts, install.LOCK_NAME)))
         self.assertTrue(any("Undo: sh" in line for line in self.log))
 
+    def test_unclean_checkout_refused_unless_dev(self):
+        self.assertEqual(install.resolve_version("abc1234", []), "abc1234")
+        with self.assertRaises(SystemExit) as e:
+            install.resolve_version("abc1234", ["cairn/okf_daemon.py"])
+        self.assertIn("cairn/okf_daemon.py", str(e.exception.code))
+        self.assertEqual(install.resolve_version("abc1234", ["cairn/okf_daemon.py"], dev=True), "abc1234+dev")
+        self.assertEqual(install.resolve_version("abc1234", [], dev=True), "abc1234+dev")
+        with self.assertRaises(SystemExit):
+            install.resolve_version("", [], dev=True)
+
     def test_health_line(self):
         import okf_common  # imported late: test_okf sets its config before the first import
         self.assertEqual(okf_common.cairn_health(self.scripts), "")

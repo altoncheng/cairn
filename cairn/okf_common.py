@@ -15,6 +15,7 @@ Where things live:
 Standard library only (Python 3.10+).
 """
 import copy
+import datetime
 import json
 import os
 import re
@@ -149,6 +150,16 @@ def cfg(*keys):
     for k in keys:
         v = v[k]
     return v
+
+
+def utc_stamp(seconds=False):
+    """Now in UTC as 'YYYY-MM-DDTHH:MM:SS[.ffffff]Z', the index's timestamp format.
+
+    The same value as the old utcnow, which is deprecated from Python 3.12."""
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    if seconds:
+        now = now.replace(microsecond=0)
+    return now.isoformat() + "Z"
 
 
 # Rules files at the vault root: agents read them directly, so the index never holds or

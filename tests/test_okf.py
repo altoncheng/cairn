@@ -380,6 +380,17 @@ class WriteIfUnchanged(Sandbox):
         self.assertFalse(os.path.exists(p))
 
 
+class UtcStamp(unittest.TestCase):
+    def test_format_and_no_deprecated_utcnow(self):
+        import okf_common
+        self.assertRegex(okf_common.utc_stamp(), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$")
+        self.assertRegex(okf_common.utc_stamp(seconds=True), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        for name in os.listdir(SCRIPTS):
+            if name.endswith(".py"):
+                with open(os.path.join(SCRIPTS, name), encoding="utf-8") as fh:
+                    self.assertNotIn("utcnow()", fh.read(), name)
+
+
 class SecretScan(Sandbox):
     """secret_scan.py: blocks credential-looking text and never-commit files, never prints values."""
 

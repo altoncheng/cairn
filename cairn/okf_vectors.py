@@ -13,7 +13,6 @@ Run it after okf_daemon.py, with a Python that has numpy, onnxruntime and tokeni
 (docs/vectors.md). Never reads or writes the vault.
 """
 import argparse
-import datetime
 import hashlib
 import os
 import shutil
@@ -22,7 +21,7 @@ import sys
 import tempfile
 import time
 
-from okf_common import DATA_DIR
+from okf_common import DATA_DIR, utc_stamp
 from okf_common import cfg  # noqa: E402
 
 import re
@@ -183,7 +182,7 @@ def build(db=DB_FILE, store=None, embedder=None, rebuild=False, log=print):
                     conn.execute("INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?)",
                                  (path, n, chash, th, head, vecs[k].astype("float32").tobytes()))
                     k += 1
-            now = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+            now = utc_stamp(seconds=True)
             for key, value in (("model", okf_embed.MODEL_NAME), ("model_sha256", model_hash),
                                ("chunk_words", str(CHUNK_WORDS)), ("built", now),
                                ("built_epoch", str(int(time.time())))):

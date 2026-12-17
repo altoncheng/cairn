@@ -70,15 +70,16 @@ def init(c):
     c.repo("init.py", c.vault)
 
 
+# --dev: the check runs before a commit too; a normal install refuses uncommitted scripts.
 def install(c):
-    c.repo("install.py", c.vault)
+    c.repo("install.py", c.vault, "--dev")
     if not os.path.isfile(os.path.join(c.scripts, "cairn.lock.json")):
         raise StepFailed("no cairn.lock.json after install")
 
 
 def install_again(c):
     before = _snapshot(c.scripts)
-    c.repo("install.py", c.vault)
+    c.repo("install.py", c.vault, "--dev")
     changed = [n for n, b in _snapshot(c.scripts).items() if before.get(n) != b]
     if changed:
         raise StepFailed("a second install changed: %s" % ", ".join(changed))

@@ -197,21 +197,31 @@ def git_version(repo=REPO, files=None):
     return commit, dirty
 
 
+def resolve_version(commit, dirty, dev=False):
+    """The version to record, or exit with why there is none.
+
+    A normal install needs a clean checkout, so the lock names real code. --dev (tests and
+    the fresh-setup check) installs uncommitted work and says so: '<commit>+dev'."""
+    if not commit:
+        sys.exit("install refused: not a git checkout, so there is no version to record")
+    if dirty and not dev:
+        sys.exit("install refused: commit these first, so the lock names real code: " + ", ".join(dirty))
+    return commit + "+dev" if dev else commit
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Install Cairn's scripts into a vault.")
     ap.add_argument("vault")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--dev", action="store_true",
+                    help="install uncommitted work, recorded as <commit>+dev (for tests)")
     args = ap.parse_args(argv)
     vault = os.path.abspath(os.path.expanduser(args.vault))
     if not os.path.isdir(vault):
         sys.exit("no such vault folder: %s" % vault)
     files, _ = read_manifest()
-    version, dirty = git_version(files=files)
-    if dirty:
-        sys.exit("install refused: commit these first, so the lock names real code: " + ", ".join(dirty))
-    if not version:
-        sys.exit("install refused: not a git checkout, so there is no version to record")
+    version = resolve_version(*git_version(files=files), dev=args.dev)
     sys.exit(install(vault, version=version, overwrite=args.overwrite, dry_run=args.dry_run))
 
 

@@ -9,7 +9,7 @@ import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
+from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, utc_stamp, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -180,7 +180,7 @@ def process_file(filepath, conn):
         
     if existing_fm and any(isinstance(k, str) and k.endswith('-plugin') for k in existing_fm.keys()):
         # Index plugin files (e.g. Kanban boards) for coverage/FTS, but never AI-summarize them
-        now = datetime.datetime.utcnow().isoformat() + "Z"
+        now = utc_stamp()
         tags_val = existing_fm.get('tags', [])
         tags_json = json.dumps(tags_val if isinstance(tags_val, list) else [])
         c.execute('''
@@ -199,7 +199,7 @@ def process_file(filepath, conn):
     # never AI-summarized, never rewritten (a write-back would hit ~1,200 cards and
     # fight the cron jobs that move them).
     if in_card_dir(filepath):
-        now = datetime.datetime.utcnow().isoformat() + "Z"
+        now = utc_stamp()
         tags_val = existing_fm.get('tags') or []
         board = existing_fm.get('board') or existing_fm.get('repeat_board') or ''
         column = existing_fm.get('status') or (
@@ -218,7 +218,7 @@ def process_file(filepath, conn):
         conn.commit()
         return False, False
 
-    now = datetime.datetime.utcnow().isoformat() + "Z"
+    now = utc_stamp()
 
     # ADOPT: if the file already carries complete frontmatter (human- or
     # AI-written), it is the canonical metadata. No API call, no rewrite.
@@ -376,7 +376,7 @@ def process_asset(filepath, conn):
 
     kind = ASSET_TYPES[os.path.splitext(filepath)[1].lower()]
     desc = f"{kind} file ({size / 1024:.0f} KB). Binary/asset — open directly if needed."
-    now = datetime.datetime.utcnow().isoformat() + "Z"
+    now = utc_stamp()
     c.execute('''
         INSERT INTO files (filepath, content_hash, mtime, type, description, tags, last_updated)
         VALUES (?, ?, ?, ?, ?, ?, ?)

@@ -14,10 +14,9 @@ import re
 import sys
 import json
 import hashlib
-import datetime
 import sqlite3
 
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, strip_data_uris, ROOT_INSTRUCTIONS
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, strip_data_uris, ROOT_INSTRUCTIONS, utc_stamp
 
 # Derived indexes live outside the vault (see okf_common.py).
 DB_FILE = os.path.join(DATA_DIR, 'okf_brain.db')
@@ -68,7 +67,7 @@ def main():
 
             # Ensure metadata row exists; RETRY hash => daemon analyzes it next run
             if not c.execute("SELECT 1 FROM files WHERE filepath = ?", (rel_path,)).fetchone():
-                now = datetime.datetime.utcnow().isoformat() + "Z"
+                now = utc_stamp()
                 c.execute(
                     "INSERT INTO files VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (rel_path, 'RETRY', os.path.getmtime(fpath), 'Unknown', '', json.dumps([]), now)
