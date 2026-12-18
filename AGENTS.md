@@ -31,6 +31,8 @@ Default to the lightest size, and say so in one line if you think a request need
 
 Two-way doors (iterate freely): docs wording, report and `now.md` layout, internal helpers, tests.
 
+**Predictive or adaptive** (the owner's rule, 2026-12-18, for Cairn and every project it runs, software or not): plan and spec up front where risk is high, other things depend on it, the scope is settled, or testing and change are expensive; build in short rounds where the scope is still moving and change is cheap. Decide per part, not per project, and say which you chose when you plan.
+
 ## Workflow
 
 1. A spec in `specs/` from `specs/_TEMPLATE.md`. It names the journey it serves (from `docs/brief.md`), its door, the contracts and invariants it touches, and acceptance criteria as `WHEN … THE SYSTEM SHALL …`.

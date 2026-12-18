@@ -1,3 +1,0 @@
-{"runs_on": "macos-latest",
- "steps": "      - run: swift test\n",
- "after_scaffold": []}

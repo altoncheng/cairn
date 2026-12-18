@@ -6,6 +6,10 @@ Managed by Cairn: `new_project.py --update` replaces this file, so don't edit it
 
 Before building anything, fill in `docs/strategy.md` with the owner: the question this round must answer, the fastest way to test it, how each round runs, and when something may move into the product. Most projects are iterative: a fast demo, then pivots. That's expected. Speed is fine; what must hold is that whatever reaches the product is safe and carries no hidden debt.
 
+**Predictive or adaptive, chosen per part.** Plan and spec up front (predictive) where risk is high, other work depends on it, the scope is settled, or testing and changing it later is expensive: data formats, money, anything published or handed to someone else. Work in short rounds (adaptive: build, try, learn, pivot) where the scope is still moving and change is cheap: gameplay, a story's shape, a layout. Most projects mix both. Write the choice and why in `docs/strategy.md` § Approach, and revisit it at each pivot.
+
+**Choose the tools per project.** Cairn doesn't prescribe a stack or a toolset; pick them in the strategy step, for this project's needs. What's fixed are the principles below.
+
 ## Size the work, lightest first
 
 - **Ask or small change:** no spec. For code, a failing test, then the fix.

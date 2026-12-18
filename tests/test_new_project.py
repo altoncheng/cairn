@@ -1,9 +1,8 @@
-"""Tests for new_project.py: kinds, stacks, the managed .cairn/ folder, --update and --adopt
+"""Tests for new_project.py: kinds, the managed .cairn/ folder, --update and --adopt
 (specs/project-factory.md). Run: python3 -m unittest discover -s tests -v
 
 Nothing here touches the real vault or ~/Code: every project and vault is a temp folder.
-The web stack's own tests need node and the network (npm install), the swift stack's need
-XCTest (full Xcode); each is skipped when its tools are missing.
+Cairn prescribes no stack: these check the kinds, the managed files and Cairn's own checks.
 """
 import datetime
 import json
@@ -30,7 +29,7 @@ def fields(text):
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-STRATEGY_SECTIONS = ("The question", "The fastest test", "The loop", "Pivots", "Promotion gate", "Debt")
+STRATEGY_SECTIONS = ("The question", "Approach", "The fastest test", "The loop", "Pivots", "Promotion gate", "Debt")
 
 
 def git(repo, *args, check=True):
@@ -68,8 +67,8 @@ class Base(unittest.TestCase):
             else:
                 os.environ[k] = v
 
-    def make(self, name="Tide Game", kind="software", stack="none", git_init=True):
-        return new_project.new_project(name, "a game: about tides", kind, stack, projects_dir=self.code,
+    def make(self, name="Tide Game", kind="software", git_init=True):
+        return new_project.new_project(name, "a game: about tides", kind, projects_dir=self.code,
                                        vault=self.vault, today=datetime.date(2027, 2, 1), git=git_init)
 
     def read(self, *parts):
@@ -92,10 +91,9 @@ class Scaffold(Base):
         with self.assertRaises(FileExistsError):
             self.make(git_init=False)
 
-    def test_bad_kind_or_stack_or_work_with_stack(self):
-        for kind, stack in (("game", "none"), ("software", "cobol"), ("work", "python")):
-            with self.assertRaises(ValueError):
-                self.make(kind=kind, stack=stack, git_init=False)
+    def test_bad_kind_refused(self):
+        with self.assertRaises(ValueError):
+            self.make(kind="game", git_init=False)
         self.assertFalse(os.path.exists(os.path.join(self.code, "tide-game")))
 
 
@@ -109,16 +107,17 @@ class Managed(Base):
             rules = self.read(repo, ".cairn", "rules.md")
             self.assertIn("First task", rules)
             self.assertIn("docs/strategy.md", rules)
+            self.assertIn("Predictive or adaptive", rules)
             self.assertIn("Read `.cairn/rules.md` first", self.read(repo, "AGENTS.md"))
             lock = json.loads(self.read(repo, ".cairn", "lock.json"))
-            self.assertEqual((lock["kind"], lock["stack"]), (kind, "none"))
-            self.assertEqual(set(lock["files"]), set(new_project.managed_files(kind, "none")))
+            self.assertEqual(lock["kind"], kind)
+            self.assertEqual(set(lock["files"]), set(new_project.managed_files(kind)))
             for rel, digest in lock["files"].items():
                 with open(os.path.join(repo, rel), "rb") as fh:
                     self.assertEqual(new_project._sha(fh.read()), digest, rel)
 
     def test_project_secret_scan_needs_no_vault_code(self):
-        data = new_project.managed_files("software", "none")[".cairn/secret_scan.py"].decode()
+        data = new_project.managed_files("software")[".cairn/secret_scan.py"].decode()
         self.assertNotRegex(data, r"(?m)^from okf_common|^import okf_common")
 
 
@@ -137,50 +136,29 @@ class WorkKind(Base):
         self.assertEqual(fields(self.read(note))["kind"], "work")
 
 
-class Stacks(Base):
-    def test_every_ci_action_pinned_and_dependabot(self):
-        for stack in new_project.STACKS:
-            files = new_project.managed_files("software", stack)
-            ci = files[".github/workflows/ci.yml"].decode()
+class CairnChecks(Base):
+    def test_ci_pinned_with_dependabot_and_project_ci_left_to_project(self):
+        for kind in new_project.KINDS:
+            files = new_project.managed_files(kind)
+            ci = files[".github/workflows/cairn.yml"].decode()
             uses = re.findall(r"uses:\s*(\S+)", ci)
-            self.assertTrue(uses, stack)
+            self.assertTrue(uses)
             for u in uses:
-                self.assertRegex(u, r"@[0-9a-f]{40}$", "%s: %s" % (stack, u))
-            self.assertNotIn("{{", ci)
+                self.assertRegex(u, r"@[0-9a-f]{40}$", u)
             self.assertIn("secret_scan.py --repo . --history", ci)
+            self.assertIn("check_links.py", ci)
+            self.assertNotIn(".github/workflows/ci.yml", files)  # the project's own, never Cairn's
             self.assertIn("github-actions", files[".github/dependabot.yml"].decode())
 
-    def test_python_first_commit_passes_its_tests_and_base_checks(self):
-        repo, _ = self.make("Py", stack="python")
-        r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=repo,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-        self.assertEqual(r.returncode, 0, r.stdout)
-        for cmd in (["check_links.py", "."], ["secret_scan.py", "--repo", ".", "--history"]):
-            r = subprocess.run([sys.executable, os.path.join(".cairn", cmd[0])] + cmd[1:], cwd=repo,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-            self.assertEqual(r.returncode, 0, r.stdout)
-        if shutil.which("ruff"):
-            self.assertEqual(subprocess.run(["ruff", "check", "src", "tests"], cwd=repo).returncode, 0)
-        self.assertEqual(git(repo, "status", "--porcelain"), "")
-
-    @unittest.skipUnless(shutil.which("npm") and os.environ.get("CAIRN_NETWORK_TESTS"),
-                         "needs npm and CAIRN_NETWORK_TESTS=1 (npm install downloads packages)")
-    def test_web_first_commit_passes_lint_and_tests(self):
-        repo, _ = self.make("Web", stack="web")
-        self.assertTrue(os.path.isfile(os.path.join(repo, "package-lock.json")))
-        for script in ("lint", "test"):
-            r = subprocess.run(["npm", "run", script], cwd=repo, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, universal_newlines=True)
-            self.assertEqual(r.returncode, 0, r.stdout)
-
-    @unittest.skipUnless(shutil.which("swift") and subprocess.run(["xcrun", "--find", "xctest"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-                         if shutil.which("xcrun") else False, "needs swift with XCTest (full Xcode)")
-    def test_swift_first_commit_passes(self):
-        repo, _ = self.make("Sw", stack="swift")
-        r = subprocess.run(["swift", "test"], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           universal_newlines=True)
-        self.assertEqual(r.returncode, 0, r.stdout)
+    def test_first_commit_passes_cairns_checks(self):
+        for kind in new_project.KINDS:
+            repo, _ = self.make("P " + kind, kind=kind)
+            for cmd in (["check_links.py", "."], ["secret_scan.py", "--repo", ".", "--history"]):
+                r = subprocess.run([sys.executable, os.path.join(".cairn", cmd[0])] + cmd[1:], cwd=repo,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+                self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(git(repo, "status", "--porcelain"), "")
+            self.assertFalse(os.path.exists(os.path.join(repo, ".github", "workflows", "ci.yml")))
 
 
 class Hook(Base):
@@ -231,12 +209,12 @@ class Update(Base):
     def test_locally_edited_file_is_left_alone(self):
         repo, _ = self.make()
         self.stale(repo, ".cairn/rules.md")
-        with open(os.path.join(repo, ".github", "workflows", "ci.yml"), "a") as fh:
+        with open(os.path.join(repo, ".github", "workflows", "cairn.yml"), "a") as fh:
             fh.write("      - run: echo mine\n")
         git(repo, "commit", "-qam", "my CI step")
         report = new_project.update(repo, today=datetime.date(2027, 3, 1))
-        self.assertIn(".github/workflows/ci.yml", report["kept_local"])
-        self.assertIn("echo mine", git(repo, "show", report["branch"] + ":.github/workflows/ci.yml"))
+        self.assertIn(".github/workflows/cairn.yml", report["kept_local"])
+        self.assertIn("echo mine", git(repo, "show", report["branch"] + ":.github/workflows/cairn.yml"))
 
     def test_dirty_repo_refused(self):
         repo, _ = self.make()
@@ -276,17 +254,25 @@ class Adopt(Base):
         self.assertTrue(added)
         self.assertTrue(all(rel.startswith(".cairn" + os.sep) for rel in added), added)
         self.assertIn("docs/strategy.md", report["missing"])
-        self.assertNotIn(".github/workflows/ci.yml", report["missing"])
+        self.assertIn(".github/workflows/cairn.yml", report["missing"])
         fm = fields(self.read(report["note"]))
         self.assertEqual((fm["kind"], fm["status"]), ("software", "active"))
 
-    def test_then_update_keeps_the_repos_own_ci(self):
+    def test_then_update_adds_cairns_checks_and_keeps_the_repos_own(self):
         repo = self.existing_repo()
+        os.makedirs(os.path.join(repo, "specs"))
+        with open(os.path.join(repo, "specs", "_TEMPLATE.md"), "w") as fh:
+            fh.write("# my spec template\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "own spec template")
         branch = new_project.adopt(repo, "Old Repo", vault=self.vault)["branch"]
         git(repo, "merge", "-q", branch)
         report = new_project.update(repo, today=datetime.date(2027, 3, 2))
-        self.assertIn(".github/workflows/ci.yml", report["kept_local"])
-        self.assertEqual(git(repo, "show", report["branch"] + ":.github/workflows/ci.yml"), "name: mine\n")
+        self.assertIn(".github/workflows/cairn.yml", report["added"])
+        self.assertIn("specs/_TEMPLATE.md", report["kept_local"])
+        show = lambda rel: git(repo, "show", report["branch"] + ":" + rel)  # noqa: E731
+        self.assertEqual(show(".github/workflows/ci.yml"), "name: mine\n")
+        self.assertEqual(show("specs/_TEMPLATE.md"), "# my spec template\n")
 
     def test_dirty_or_already_adopted_refused(self):
         repo = self.existing_repo()

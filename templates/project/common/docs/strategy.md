@@ -6,6 +6,12 @@ How this project runs. The first task is filling this in with the owner; revisit
 
 <What this round must answer, from the brief's riskiest assumption.> Answered when: <what you'll see>.
 
+## Approach
+
+Which parts are predictive (plan and spec first) and which are adaptive (short rounds), and why. Weigh: risk, what depends on it, how settled the scope is, and how expensive testing and change are.
+
+- <part>: predictive | adaptive, because <…>
+
 ## The fastest test
 
 <The cheapest demo, mock-up, draft or script that answers it.> Time box: <hours or days>. May fake: <art, data, persistence, polish…>.

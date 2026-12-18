@@ -159,9 +159,8 @@ def _new_project(c, *args):
 
 
 def project_software(c):
-    _new_project(c, "Tide Game", "a game about tides", "--stack", "python")
+    _new_project(c, "Tide Game", "a game about tides")
     repo = os.path.join(c.root, "code", "tide-game")
-    c.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=repo)
     c.run([sys.executable, ".cairn/check_links.py", "."], cwd=repo)
     c.run([sys.executable, ".cairn/secret_scan.py", "--repo", ".", "--history"], cwd=repo)
     if c.run(["git", "-C", repo, "status", "--porcelain"]).strip():

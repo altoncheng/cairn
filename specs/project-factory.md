@@ -1,6 +1,6 @@
 # Spec: Project factory
 
-- **Status:** Implemented (2026-12-18); CI for the stacks unverified until the owner pushes a scaffolded project
+- **Status:** Implemented (2026-12-18), revised the same day: stack-agnostic, approach chosen per part; Cairn's CI file unverified on GitHub until the owner pushes a scaffolded project
 - **Date:** 2026-12-18
 - **Serves:** Journey 4, "From a goal to a project" (`docs/brief.md`)
 - **Door:** one-way, for three reasons: it writes files into the owner's existing repos; it adds a lock-file format (`.cairn/lock.json`) that projects then depend on; and it adds a `## Projects` section to `now.md`, whose format agents read (design §4.4).
@@ -19,17 +19,20 @@ The owner's rule (2026-12-18): the first task in any project is to decide how it
 
 Every project is scaffolded with `docs/strategy.md`, and `.cairn/rules.md` makes filling it in, with the owner, the first task. It holds:
 - **The question:** what this round must answer (from the brief's riskiest assumption), and what counts as answered.
+- **Approach:** which parts are predictive and which adaptive, and why.
 - **The fastest test:** a demo, mock-up, draft or script, its time box, and what it may fake.
 - **The loop:** how each round runs (build in the scratch zone, try it, decide), and who judges.
 - **Pivots:** a dated log of each pivot: what was learned, and what changed.
 - **Promotion gate:** nothing moves from the scratch zone into the product without a spec and checks; it is rewritten, not copied.
 - **Debt:** every shortcut kept in the product, named, with when it gets paid. An empty list is the goal at "final product".
 
+**Predictive or adaptive, per part** (the owner's rule, 2026-12-18, for Cairn's own build and every project, software or not). The usual project-management test applies: plan and spec up front where risk is high, other work depends on it, the scope is settled, or testing and change are expensive; build in short rounds where the scope is still moving and change is cheap. Most projects mix both, so `docs/strategy.md` has an **Approach** section that names the choice for each part and why.
+
 The playbook skill and `.cairn/rules.md` both say this. The scratch zone stays fast and loose; the line into the product is where safety is enforced.
 
 ### 1. One playbook, two kinds of project
 
-`new_project.py "<Name>" "<one line>" --kind software|work [--stack <stack>]`
+`new_project.py "<Name>" "<one line>" [--kind software|work]`
 
 Both kinds share the same core:
 - the brief (`docs/brief.md`) comes first;
@@ -47,28 +50,19 @@ Each kind maps "spec" and "tests" onto its own work:
 | Scratch zone | `experiments/`, which `src/` never imports | `drafts/`; nothing counts as a deliverable until it passes review |
 | Output | `src/` | `deliverables/`. Large binaries (renders, video, `.psd`) are gitignored by default; only their sources and exports are listed |
 
-### 2. Software stacks that work from the first commit
+### 2. Principles, not stacks (revised 2026-12-18)
 
-`--stack python | web | swift | none` adds an overlay from `templates/stacks/<stack>/` on top of `templates/project/`. Each overlay holds:
-- a minimal starter in `src/`;
-- one passing test;
-- the lint config;
-- a CI workflow with actions pinned to commit SHAs, plus Dependabot for those actions.
+The owner's call: Cairn shouldn't be in the weeds about which stack to use; that's decided per project, in the strategy step. What Cairn fixes are core software principles, in `.cairn/rules.md`: tests before the code they check, run automatically by the project's own CI once there's code; pinned dependencies with a committed lock file; small diffs tied to a spec or a failing test; errors surfaced, never swallowed; config and secrets out of the code; shared code, not copies.
 
-So the first commit is green. With `none`, CI does only the base checks (the secret scan and Markdown links) and still passes.
+Every project, either kind, gets Cairn's own workflow, `.github/workflows/cairn.yml`: the secret scan over all history and the link check, actions pinned to SHAs, Dependabot watching them. The project's build and tests go in its own `.github/workflows/ci.yml`, which Cairn never manages, so a project adding steps never cuts itself off from Cairn's updates.
 
-The stacks:
-- **python:** pyproject, ruff and pytest.
-- **web:** TypeScript with Vite and Vitest.
-- **swift:** a SwiftPM package with a test target, built on a macOS runner.
-
-An iOS app target and a game engine come later (see Open questions).
+The first build had stack starters (python, web, swift) with their own CI; they were removed the same day for this.
 
 ### 3. Shared rules stay in step: `.cairn/`
 
 A project's `AGENTS.md` is its own. The rules every project shares move into files that Cairn manages:
 - `.cairn/rules.md`: the workflow, doors, prototype boundary, parallel work, definition of done, and "Would it hold up as the pattern?";
-- the CI base;
+- Cairn's CI checks (`cairn.yml`);
 - the spec and rubric templates;
 - the code-reviewer agent.
 
@@ -87,7 +81,7 @@ Commands:
 ### 4. Software-factory rules, built in
 
 Every project gets these from the first commit:
-- **CI from day one.** Software projects get their stack's CI; work projects get link and spell checks.
+- **CI from day one.** Every project runs Cairn's checks (secret scan, links); a software project adds its own tests and lint in `ci.yml` once there's code.
 - **A secret-scan pre-commit hook.** `secret_scan.py` gets a `--repo <path>` option. Today it only scans the vault.
 - **The code-reviewer agent** for a fresh-context review.
 - **One spec, one worker, one worktree** for parallel work.
@@ -126,11 +120,9 @@ Invariants:
 
 ## Acceptance criteria
 
-- [x] WHEN `new_project.py` runs with `--kind software --stack python` (or `web`) THE SYSTEM SHALL produce a repo whose own test command and lint pass on the first commit.
-- [x] WHEN it runs with `--stack swift` on a Mac that has `swift` THE SYSTEM SHALL produce a package whose `swift test` passes. Without `swift`, the test is skipped.
-- [x] WHEN any stack is scaffolded THE SYSTEM SHALL pin every `uses:` to a 40-character SHA and include Dependabot for github-actions.
+- [x] WHEN a project of either kind is created THE SYSTEM SHALL include `.github/workflows/cairn.yml` (secret scan over history, link check), every `uses:` pinned to a 40-character SHA, Dependabot for github-actions, and no project `ci.yml`; Cairn's checks SHALL pass on the first commit.
 - [x] WHEN `--kind work` runs THE SYSTEM SHALL create `docs/brief.md`, `docs/rubric.md`, `specs/_TEMPLATE.md`, `drafts/`, `deliverables/` and `reviews/`, plus a `.gitignore` that excludes large media.
-- [x] WHEN a project of either kind is created THE SYSTEM SHALL write `docs/strategy.md` with the sections The question, The fastest test, The loop, Pivots, Promotion gate and Debt, and `.cairn/rules.md` SHALL name filling it in as the first task.
+- [x] WHEN a project of either kind is created THE SYSTEM SHALL write `docs/strategy.md` with the sections The question, Approach, The fastest test, The loop, Pivots, Promotion gate and Debt, and `.cairn/rules.md` SHALL name filling it in as the first task and state the predictive-or-adaptive rule.
 - [x] WHEN a project is created THE SYSTEM SHALL write `.cairn/rules.md` and `.cairn/lock.json`, and the project's `AGENTS.md` SHALL point to `.cairn/rules.md`.
 - [x] WHEN a project is created THE SYSTEM SHALL install the secret-scan pre-commit hook, and a commit that holds a fake key SHALL be blocked.
 - [x] WHEN `--update` runs on a clean repo with outdated managed files THE SYSTEM SHALL commit the new versions on a `cairn-update-<date>` branch and leave `main` unchanged.
@@ -146,7 +138,7 @@ Invariants:
 
 | Criterion | Test file / case |
 |---|---|
-| stacks pass first commit, pins, Dependabot | `tests/test_new_project.py::Stacks` |
+| Cairn's CI, pins, Dependabot, first commit passes | `tests/test_new_project.py::CairnChecks` |
 | work kind layout | `tests/test_new_project.py::WorkKind` |
 | strategy, `.cairn/` and lock | `tests/test_new_project.py::Managed`, `::Scaffold` |
 | hook blocks a key | `tests/test_new_project.py::Hook` |
@@ -157,19 +149,17 @@ Invariants:
 
 ## Results (2026-12-18)
 
-- Built: `new_project.py` (kinds, stacks, `.cairn/`, `--update`, `--adopt`), `secret_scan.py --repo`, `check_links.py`, projects in `now.md` (`okf_memory.pointer_projects`, `stale_projects`) and the scorecard's **Projects** block; the starter `project_bootstrap`, `project_playbook` and `weekly_review` skills; three fresh-setup steps (16 of 16 pass).
+- Built: `new_project.py` (kinds, `.cairn/`, `--update`, `--adopt`), `secret_scan.py --repo`, `check_links.py`, projects in `now.md` (`okf_memory.pointer_projects`, `stale_projects`) and the scorecard's **Projects** block; the starter `project_bootstrap`, `project_playbook` and `weekly_review` skills; three fresh-setup steps (16 of 16 pass).
 - Order slip: the code was written before its tests, not after. The tests were then written from this spec's criteria and pass; noted so the next feature keeps the order.
-- Checked on this Mac: python stack (tests pass, CI's base checks pass), web stack (`npm install`, `tsc`, Vitest pass; run with `CAIRN_NETWORK_TESTS=1`). Not checked: the swift stack, because this Mac has Command Line Tools without XCTest; `swift test` runs on CI's macOS runner. No scaffolded project's CI has run on GitHub yet.
+- Revised the same day (owner): stack starters removed in favor of principles plus Cairn's own `cairn.yml`; strategy gained an Approach section (predictive or adaptive, per part). Before removal the python and web starters passed their own tests here; swift couldn't run (Command Line Tools have no XCTest).
 - Found by the fresh-setup check: a pointer note written from outside the vault trips the edit checker. `new_project.py` now prints the `vault_guard.py --accept` line, and the check accepts the notes as the owner would.
-- npm 11 warns that esbuild's install script isn't in `allowScripts`; it still installs and runs. CI uses Node 22 (npm 10), which doesn't ask.
-- Known limit (debt, accepted): a project that adds its own steps to `.github/workflows/ci.yml` stops getting Cairn's CI updates for that file; `--update` reports it as edited each time. Splitting CI into a managed workflow and a project-owned one would fix it if it starts to bite.
+- The earlier known limit (a project editing CI stops getting Cairn's CI updates) is gone: Cairn's checks and the project's CI are separate files.
 - Decision: a scaffold records `<commit>+dev` in the lock when Cairn's template has uncommitted changes, rather than refusing as `install.py` does; the lock's hashes, not the version, are what `--update` relies on.
 
 ## Decisions (were open questions, settled 2026-12-18)
 
 1. Work projects live in `~/Projects/<slug>` (config key `work_dir`); software stays in `~/Code`.
-2. No iOS app target yet: the swift stack is a SwiftPM package. An app target (XcodeGen or Tuist) comes when a real iOS project needs it.
-3. No game-engine stack until a project picks one.
+2. Stacks, including an iOS app setup or a game engine, are chosen per project, not templated in Cairn.
 
 ## Open questions
 

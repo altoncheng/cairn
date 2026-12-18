@@ -41,10 +41,11 @@ Fill in `docs/brief.md` in the repo; keep it to one page. Research behind it (co
 The first task in any project is deciding how it runs; fill in `docs/strategy.md` with the owner. Most projects are iterative (a game starts with a spec and a fast demo, then pivots many times), so plan for rounds, not one pass:
 
 1. **The question:** what this round must answer, from the riskiest assumption, and what counts as answered.
-2. **The fastest test:** the cheapest demo, mock-up, draft or script that answers it, with a time box and what it may fake.
-3. **The loop:** build in the scratch zone, try it, decide (keep, pivot or drop), and who judges.
-4. **Pivots:** a dated line each time the plan changes, with what was learned.
-5. **Promotion gate and debt:** nothing reaches the product without a spec and checks; any shortcut that stays is named with when it gets paid. Fast is fine; what reaches the product must be safe and carry no hidden debt.
+2. **Approach, per part:** predictive (plan and spec up front) where risk is high, other work depends on it, the scope is settled, or testing and change are expensive; adaptive (short rounds: build, try, learn, pivot) where scope is still moving and change is cheap. Most projects mix both: a game's save format is predictive, its feel is adaptive; a business plan's numbers are predictive, its pitch adaptive. This is the same call as one-way and two-way doors, made for the whole plan.
+3. **The fastest test:** the cheapest demo, mock-up, draft or script that answers it, with a time box and what it may fake.
+4. **The loop:** build in the scratch zone, try it, decide (keep, pivot or drop), and who judges.
+5. **Pivots:** a dated line each time the plan changes, with what was learned.
+6. **Promotion gate and debt:** nothing reaches the product without a spec and checks; any shortcut that stays is named with when it gets paid. Fast is fine; what reaches the product must be safe and carry no hidden debt.
 
 This applies to work projects too (an animation, a business plan): there the scratch zone is `drafts/`, the checks are the spec plus `docs/rubric.md`, reviewed in a fresh context.
 

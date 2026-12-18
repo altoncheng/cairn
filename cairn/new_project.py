@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Start, update or adopt a Cairn project (specs/project-factory.md).
 
-  python3 cairn/new_project.py "My Game" "a small roguelike about tides" --stack python
+  python3 cairn/new_project.py "My Game" "a small roguelike about tides"
   python3 cairn/new_project.py "Pitch Deck" "a business plan for X" --kind work
   python3 cairn/new_project.py --update ~/Code/my-game
-  python3 cairn/new_project.py --adopt ~/Code/old-repo "Old Repo" [--kind software] [--stack none]
+  python3 cairn/new_project.py --adopt ~/Code/old-repo "Old Repo" [--kind software]
 
 A project is one of two kinds, run by the same playbook:
-  software  specs -> failing tests -> code, CI green from the first commit.
-            --stack python | web | swift | none (default none). Lives in config "projects_dir".
+  software  specs -> failing tests -> code. Lives in config "projects_dir".
   work      an animation, a business plan, writing: specs, a rubric, fresh-context reviews,
             drafts/ -> deliverables/. Lives in config "work_dir".
+Cairn prescribes no stack or toolset: the project picks its own in the strategy step and adds
+its own CI (.github/workflows/ci.yml) beside Cairn's checks (.github/workflows/cairn.yml).
 
 Every project gets docs/strategy.md (the first task: how the project runs) and a .cairn/
 folder that Cairn manages: the shared rules, the secret scan (also a pre-commit hook) and the
@@ -26,7 +27,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -37,7 +37,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 TEMPLATE = os.path.join(REPO, "templates", "project")
 KINDS = ("software", "work")
-STACKS = ("python", "web", "swift", "none")
 LOCK = os.path.join(".cairn", "lock.json")
 FIRST_NEXT = "fill in docs/strategy.md with the owner"
 
@@ -71,27 +70,17 @@ def cairn_version():
     return commit + "+dev" if dirty else commit
 
 
-def stack_info(stack):
-    with open(os.path.join(TEMPLATE, "stacks", stack, "stack.json"), encoding="utf-8") as fh:
-        return json.load(fh)
-
-
-def managed_files(kind, stack):
-    """{relative path: bytes} for every file Cairn manages in a project of this kind and stack.
+def managed_files(kind):
+    """{relative path: bytes} for every file Cairn manages in a project of this kind.
     The one source for scaffolding, --update and --adopt."""
     if kind not in KINDS:
         raise ValueError("kind must be one of: " + ", ".join(KINDS))
-    if stack not in STACKS:
-        raise ValueError("stack must be one of: " + ", ".join(STACKS))
     rules = _read(os.path.join(TEMPLATE, "rules", "common.md")) + _read(os.path.join(TEMPLATE, "rules", kind + ".md"))
-    info = stack_info(stack)
-    ci = _read(os.path.join(TEMPLATE, "ci", "base.yml")).decode("utf-8")
-    ci = ci.replace("{{RUNS_ON}}", info["runs_on"]).replace("{{STACK_STEPS}}\n", info["steps"])
     files = {
         ".cairn/rules.md": rules,
         ".cairn/secret_scan.py": _read(os.path.join(HERE, "secret_scan.py")),
         ".cairn/check_links.py": _read(os.path.join(HERE, "check_links.py")),
-        ".github/workflows/ci.yml": ci.encode("utf-8"),
+        ".github/workflows/cairn.yml": _read(os.path.join(TEMPLATE, "ci", "cairn.yml")),
         ".github/dependabot.yml": _read(os.path.join(TEMPLATE, "common", ".github", "dependabot.yml")),
         "specs/_TEMPLATE.md": _read(os.path.join(TEMPLATE, kind, "specs", "_TEMPLATE.md")),
     }
@@ -105,8 +94,6 @@ def _overlay(src, dest, skip, fill):
     """Copy src's files into dest. A .gitignore is appended to an existing one; paths in skip are left out."""
     for folder, _dirs, names in os.walk(src):
         for name in sorted(names):
-            if name == "stack.json":
-                continue
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, src).replace(os.sep, "/")
             if rel in skip:
@@ -130,8 +117,8 @@ def _write_managed(repo, files):
             fh.write(data)
 
 
-def _write_lock(repo, kind, stack, hashes):
-    lock = {"cairn": cairn_version(), "kind": kind, "stack": stack, "files": dict(sorted(hashes.items()))}
+def _write_lock(repo, kind, hashes):
+    lock = {"cairn": cairn_version(), "kind": kind, "files": dict(sorted(hashes.items()))}
     os.makedirs(os.path.join(repo, ".cairn"), exist_ok=True)
     with open(os.path.join(repo, LOCK), "w", encoding="utf-8") as fh:
         json.dump(lock, fh, indent=2)
@@ -175,15 +162,11 @@ def pointer_note(vault, name, kind, repo, desc, today, origin="scaffolded from C
     return note
 
 
-def new_project(name, desc="", kind="software", stack=None, projects_dir=None, vault=VAULT_PATH,
-                today=None, git=True):
+def new_project(name, desc="", kind="software", projects_dir=None, vault=VAULT_PATH, today=None, git=True):
     """Returns (repo path, note path or ""). Raises FileExistsError if the folder exists."""
     today = (today or datetime.date.today()).isoformat()
     desc = desc or "<fill in: one-line description>"
-    stack = stack or "none"
-    if kind == "work" and stack != "none":
-        raise ValueError("a work project has no stack")
-    managed = managed_files(kind, stack)
+    managed = managed_files(kind)
     base = projects_dir or cfg("projects_dir" if kind == "software" else "work_dir")
     slug = slugify(name)
     if not slug:
@@ -202,23 +185,15 @@ def new_project(name, desc="", kind="software", stack=None, projects_dir=None, v
     os.makedirs(dest)
     _overlay(os.path.join(TEMPLATE, "common"), dest, managed, fill)
     _overlay(os.path.join(TEMPLATE, kind), dest, managed, fill)
-    if kind == "software":
-        _overlay(os.path.join(TEMPLATE, "stacks", stack), dest, managed, fill)
     _write_managed(dest, managed)
-    _write_lock(dest, kind, stack, {rel: _sha(data) for rel, data in managed.items()})
-    for cmd in stack_info(stack)["after_scaffold"] if kind == "software" else []:
-        if shutil.which(cmd[0]):
-            subprocess.run(cmd, cwd=dest, check=True, stdout=subprocess.DEVNULL)
-        else:
-            print("NOTE: %s not found; run `%s` in %s and commit what it writes" % (cmd[0], " ".join(cmd), dest))
+    _write_lock(dest, kind, {rel: _sha(data) for rel, data in managed.items()})
     if git:
         _git(dest, "init", "-q")
         kept = install_hook(dest)
         if kept:
             print("NOTE: " + kept)
         _git(dest, "add", "-A")
-        _git(dest, "commit", "-qm", "Scaffold %s from Cairn's project template (%s%s)"
-             % (name, kind, ", " + stack if kind == "software" else ""))
+        _git(dest, "commit", "-qm", "Scaffold %s from Cairn's project template (%s)" % (name, kind))
     note = pointer_note(vault, name, kind, dest, desc, today)
     return dest, note
 
@@ -260,7 +235,7 @@ def update(repo, today=None):
     lock = read_lock(repo)
     if not lock:
         raise RuntimeError("%s has no %s; use --adopt first" % (repo, LOCK))
-    new = managed_files(lock["kind"], lock["stack"])
+    new = managed_files(lock["kind"])
     report = {"branch": "", "updated": [], "added": [], "kept_local": [], "current": []}
     hashes = dict(lock.get("files", {}))
     writes = {}
@@ -284,7 +259,7 @@ def update(repo, today=None):
 
     def write():
         _write_managed(repo, writes)
-        _write_lock(repo, lock["kind"], lock["stack"], hashes)
+        _write_lock(repo, lock["kind"], hashes)
 
     date = (today or datetime.date.today()).isoformat()
     if writes or hashes != lock.get("files", {}):
@@ -293,14 +268,14 @@ def update(repo, today=None):
     return report
 
 
-def adopt(repo, name, kind="software", stack="none", vault=VAULT_PATH, today=None, desc=""):
+def adopt(repo, name, kind="software", vault=VAULT_PATH, today=None, desc=""):
     """Add .cairn/ to an existing repo on a branch, and its vault note. Never changes an existing file.
     Returns a report dict: branch, note, missing (template files the repo lacks), hook."""
     repo = os.path.abspath(os.path.expanduser(repo))
     _require_clean(repo)
     if read_lock(repo):
         raise RuntimeError("%s already has %s; use --update" % (repo, LOCK))
-    managed = managed_files(kind, stack)
+    managed = managed_files(kind)
     cairn_only = {rel: data for rel, data in managed.items() if rel.startswith(".cairn/")}
     for rel in cairn_only:
         if os.path.exists(os.path.join(repo, *rel.split("/"))):
@@ -313,7 +288,7 @@ def adopt(repo, name, kind="software", stack="none", vault=VAULT_PATH, today=Non
 
     def write():
         _write_managed(repo, cairn_only)
-        _write_lock(repo, kind, stack, {rel: _sha(data) for rel, data in cairn_only.items()})
+        _write_lock(repo, kind, {rel: _sha(data) for rel, data in cairn_only.items()})
 
     date = (today or datetime.date.today()).isoformat()
     branch = _on_branch(repo, "cairn-adopt-" + date, write, "Adopt Cairn's shared project rules (%s)" % cairn_version())
@@ -337,7 +312,6 @@ def main(argv=None):
     argv = list(argv if argv is not None else sys.argv[1:])
     try:
         kind = _flag(argv, "--kind", "software")
-        stack = _flag(argv, "--stack")
         if argv[:1] == ["--update"] and len(argv) == 2:
             r = update(argv[1])
             if r["branch"]:
@@ -349,7 +323,7 @@ def main(argv=None):
                     print("  %s: %s" % (label, rel))
             return 0
         if argv[:1] == ["--adopt"] and len(argv) in (3, 4):
-            r = adopt(argv[1], argv[2], kind, stack or "none", desc=argv[3] if len(argv) == 4 else "")
+            r = adopt(argv[1], argv[2], kind, desc=argv[3] if len(argv) == 4 else "")
             print("Added .cairn/ on branch %s (no existing file changed). Review it, then merge." % r["branch"])
             if r["note"]:
                 print("Vault note: %s" % r["note"])
@@ -363,7 +337,7 @@ def main(argv=None):
         if not argv or argv[0].startswith("--") or len(argv) > 2:
             print(__doc__)
             return 2
-        repo, note = new_project(argv[0], argv[1] if len(argv) > 1 else "", kind, stack)
+        repo, note = new_project(argv[0], argv[1] if len(argv) > 1 else "", kind)
     except (FileExistsError, ValueError, RuntimeError) as e:
         print("ERROR: %s" % e)
         return 1
