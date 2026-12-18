@@ -28,7 +28,7 @@ You are working inside a personal second brain: an Obsidian vault that Cairn kee
 | Tasks | The task board (`Active/Tasks/`, opened through `Active/Tasks.base`). **Next actions** is the inbox; **Projects** holds active projects only. Card labels: `Thought` → `Proposed` → `Approve` is the filing flow (`okf_file_thoughts.py`, the only AI path allowed to edit cards); no label = a task |
 | Goals and targets | `Wiki/2-Areas/Growth/Goals.md` (goals as `### N. Name: why`, and the `## Targets` lines the weekly card reads) |
 | Ongoing practices and themes | `Wiki/2-Areas/Growth/Traits.md` (the Active items also appear in `now.md`). Not tasks: don't add cards for them unless asked |
-| Filing anything new | `Wiki/Where Things Go.md`: one home per kind of knowledge. Follow it |
+| Filing anything new | `{{FILING_MAP}}`: one home per kind of knowledge. Follow it |
 | Coding projects | One repo each, with one pointer note in `Wiki/1-Projects/` |
 
 ## Search (cheapest first)
@@ -50,7 +50,7 @@ Card notes are indexed as `type = 'Kanban Card'` (column in `description`). Fres
 
 - **Write through to the vault.** A durable fact or preference goes in `working_memory.md` (or `profile_light.md` if it is slow-changing behavior), not only in your own tool's memory, so every agent sees it.
 - **Refresh what you touch.** If `now.md` flags a section as stale and your task touches it, re-read its sources, fix the facts, and set its `verified` date to today.
-- **Update, don't append.** Change a fact in place instead of adding a contradicting "Update:" line. When the old version still explains something, keep one line: `was: <old> (until YYYY-MM-DD)`.
+- **Update, don't append.** Change a fact in place instead of adding a contradicting "Update:" line. When the old version still explains something, keep one line: `was: <old> (until YYYY-MM-DD; replaced per [[<newer note>]])`, naming the note that made it out of date (or "the owner" when they told you), so the next agent can check it.
 - **Point, don't copy.** If a note already holds the detail, link to it.
 
 ## Sizing the work

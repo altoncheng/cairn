@@ -182,11 +182,34 @@ class Init(unittest.TestCase):
         code, text = self.run_init()          # a second run adds nothing
         self.assertNotIn("created", text)
 
+    def read_vault(self, rel):
+        with open(os.path.join(self.vault, *rel.split("/")), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_filing_map_defaults_to_the_wiki_and_agents_md_names_it(self):
+        self.run_init()
+        self.assertIn("# Where Things Go", self.read_vault("Wiki/Where Things Go.md"))
+        self.assertIn("`Wiki/Where Things Go.md`", self.read_vault("AGENTS.md"))
+
+    def test_filing_map_goes_where_the_vault_config_says(self):
+        os.makedirs(os.path.dirname(self.config))
+        with open(self.config, "w", encoding="utf-8") as fh:
+            json.dump({"filing_map": "AI/System/Where Things Go.md"}, fh)
+        code, text = self.run_init()
+        self.assertIn("created AI/System/Where Things Go.md", text)
+        self.assertFalse(os.path.exists(os.path.join(self.vault, "Wiki", "Where Things Go.md")))
+        agents = self.read_vault("AGENTS.md")
+        self.assertIn("`AI/System/Where Things Go.md`", agents)
+        self.assertNotIn("Wiki/Where Things Go.md", agents)
+        os.remove(os.path.join(self.vault, "AGENTS.md"))      # the daemon's restore agrees
+        self.init.restore_system_files(self.vault)
+        self.assertIn("`AI/System/Where Things Go.md`", self.read_vault("AGENTS.md"))
+
     def test_starter_vault_matches_the_default_config(self):
         import okf_common
         d = okf_common.DEFAULTS
         for rel in (d["board"]["dir"] + ".base", d["journal"]["file"], d["growth"]["goals"],
-                    d["growth"]["traits"], d["memory_dir"] + "/working_memory.md"):
+                    d["growth"]["traits"], d["memory_dir"] + "/working_memory.md", d["filing_map"]):
             self.assertTrue(os.path.exists(os.path.join(self.init.TEMPLATE, rel)), rel)
 
     def test_every_starter_skill_is_registered_and_every_registered_skill_exists(self):
@@ -199,6 +222,12 @@ class Init(unittest.TestCase):
         with open(os.path.join(self.init.TEMPLATE, "AGENTS.md"), encoding="utf-8") as fh:
             named = set(re.findall(r"skill `([a-z_]+)`", fh.read()))
         self.assertTrue(named and named <= files, named - files)
+
+    def test_was_lines_name_the_note_they_replaced(self):
+        # queue 17: a replaced fact says where the newer one came from, so the next agent
+        # can check it instead of trusting whichever line it reads first
+        with open(os.path.join(self.init.TEMPLATE, "AGENTS.md"), encoding="utf-8") as fh:
+            self.assertIn("`was: <old> (until YYYY-MM-DD; replaced per [[<newer note>]])`", fh.read())
 
     def test_project_template_has_brief_and_sized_spec(self):
         project = os.path.join(os.path.dirname(self.init.TEMPLATE), "project")

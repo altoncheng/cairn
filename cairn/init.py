@@ -32,10 +32,24 @@ def config_path(vault):
     """The vault's own config (specs/vault-install.md): it travels with the vault."""
     return os.path.join(vault, "AI", "okf.config.json")
 SKIP = {".gitkeep", ".DS_Store"}
+MAP_TEMPLATE = "Wiki/Where Things Go.md"   # the filing map; it lands at config "filing_map"
 
 
-def plan(vault):
+def vault_config(vault):
+    """The config this vault will run with: its own file if it has one, else the example."""
+    from okf_common import load_config
+    own = config_path(vault)
+    return load_config(vault, path=own if os.path.isfile(own) else EXAMPLE)
+
+
+def placed(rel, config):
+    """Where a starter file lands in the vault (vault-relative, "/" separators)."""
+    return config["filing_map"] if rel == MAP_TEMPLATE else rel
+
+
+def plan(vault, config=None):
     """[(source or None, destination)] for every template file and folder missing from the vault."""
+    config = config or vault_config(vault)
     out = []
     for dp, dn, fn in os.walk(TEMPLATE):
         rel = os.path.relpath(dp, TEMPLATE)
@@ -45,13 +59,14 @@ def plan(vault):
         for f in sorted(fn):
             if f in SKIP:
                 continue
-            dst = os.path.join(dst_dir, f)
+            src_rel = os.path.relpath(os.path.join(dp, f), TEMPLATE).replace(os.sep, "/")
+            dst = os.path.join(vault, *placed(src_rel, config).split("/"))
             if not os.path.exists(dst):
                 out.append((os.path.join(dp, f), dst))
     return out
 
 
-def stamps(today):
+def stamps(today, config=None):
     """Values for the {{...}} placeholders in the starter notes."""
     nxt = lambda wd: today + datetime.timedelta(days=(wd - today.weekday()) % 7 or 7)
     month = datetime.date(today.year + today.month // 12, today.month % 12 + 1, 1)
@@ -59,7 +74,8 @@ def stamps(today):
     quarter = datetime.date(today.year + (q > 12), (q - 1) % 12 + 1, 1)
     return {"{{TODAY}}": today.isoformat(), "{{TODAY_US}}": today.strftime("%m/%d/%Y"),
             "{{NEXT_MONDAY}}": nxt(0).isoformat(), "{{NEXT_SUNDAY}}": nxt(6).isoformat(),
-            "{{NEXT_MONTH}}": month.isoformat(), "{{NEXT_QUARTER}}": quarter.isoformat()}
+            "{{NEXT_MONTH}}": month.isoformat(), "{{NEXT_QUARTER}}": quarter.isoformat(),
+            "{{FILING_MAP}}": (config or vault_config(""))["filing_map"]}
 
 
 def copy_note(src, dst, values):
@@ -84,7 +100,7 @@ SYSTEM_FILES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "AI/Memory/working_memory
 
 def restore_system_files(vault, today=None):
     """Copy any missing system file from the templates. Returns the paths created."""
-    values = stamps(today or datetime.date.today())
+    values = stamps(today or datetime.date.today(), vault_config(vault))
     made = []
     for rel in SYSTEM_FILES:
         dst = os.path.join(vault, *rel.split("/"))
@@ -106,11 +122,12 @@ def hook_settings():
 
 def init(vault, dry_run=False, out=print, today=None):
     vault = os.path.abspath(os.path.expanduser(vault))
-    values = stamps(today or datetime.date.today())
+    config = vault_config(vault)
+    values = stamps(today or datetime.date.today(), config)
     if os.path.exists(vault) and not os.path.isdir(vault):
         out("Not a folder: %s" % vault)
         return 1
-    todo = plan(vault)
+    todo = plan(vault, config)
     settings = os.path.join(vault, ".claude", "settings.json")
     write_settings = not os.path.exists(settings)
     config_file = config_path(vault)

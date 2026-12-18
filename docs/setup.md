@@ -93,7 +93,7 @@ Then `crontab -e` (on Windows, Task Scheduler):
 1. `AI/Memory/profile_light.md`: who you are and how agents should talk to you.
 2. `Wiki/2-Areas/Growth/Goals.md`: your goals (`### N. Name: why`) and targets.
 3. `okf.config.json` → `scorecard.measures`: what the weekly card counts for each goal.
-4. `Wiki/Where Things Go.md`: where each kind of knowledge lives for you.
+4. Where Things Go (`Wiki/Where Things Go.md` unless config `filing_map` says otherwise): where each kind of knowledge lives for you. To keep the map, or the generated `index.md` and `log.md` (`system_dir`), somewhere else, set those keys in `AI/okf.config.json` before running `init.py`.
 5. `AGENTS.md`: add a rule each time an agent does something it shouldn't do again.
 
 ## Running the tests

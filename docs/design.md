@@ -14,7 +14,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 
 | # | Capability | Components |
 |---|---|---|
-| C1 | Manage a second brain: a folder structure with one home per kind of knowledge | Starter vault (`templates/vault`), `Wiki/Where Things Go.md`, `init.py`, `okf_sync_tidy.py`, `okf_wiki_lint.py` |
+| C1 | Manage a second brain: a folder structure with one home per kind of knowledge | Starter vault (`templates/vault`), the filing map (config `filing_map`), `init.py`, `okf_sync_tidy.py`, `okf_wiki_lint.py` |
 | C2 | AI navigates it through a regular index | `okf_daemon.py` (FTS database, `index.md`, `log.md` health line), `AI/Memory/now.md`, the search protocol in `AGENTS.md` |
 | C3 | Custom instructions, kept current | `AGENTS.md` and stubs, memory tiers with stale flags (`okf_memory.py`), skills, the edit checker (`vault_guard.py`), system-file restore |
 | C4 | Productivity: tasks, goals, check-ins | The `Tasks` board, Goals and Traits notes, repeat cards, `okf_scorecard.py`, the thought filer (`okf_file_thoughts.py`), `okf_mind_review.py` |
@@ -38,7 +38,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 
 Derived data lives **outside the vault**, in a per-user data folder. A synced vault would otherwise copy a regenerable 100 MB index to every device, and the vault's full text would sit in a path that a git repo or a sync client can see.
 
-Folders: `Wiki/` uses PARA (`1-Projects`, `2-Areas`, `3-Resources`, `4-Archives`); `Active/` holds what changes daily (the board, the journal); `AI/` holds rules, memory and skills. `Wiki/Where Things Go.md` gives each kind of knowledge one home, so people and agents file the same way.
+Folders: `Wiki/` uses PARA (`1-Projects`, `2-Areas`, `3-Resources`, `4-Archives`); `Active/` holds what changes daily (the board, the journal); `AI/` holds rules, memory and skills. The filing map, Where Things Go, gives each kind of knowledge one home, so people and agents file the same way. Cairn doesn't impose a layout: the map's place (`filing_map`, default `Wiki/Where Things Go.md`) and the generated files' folder (`system_dir`) are config, and `init.py` puts the starter files where the vault's config says and fills the map's path into `AGENTS.md`.
 
 ## 3. Components
 
@@ -68,7 +68,7 @@ Memory is split by how fast it changes:
 
 `now.md` holds the board's Projects and inbox columns, cards in the filing flow (counted apart), working memory's dated "Coming up" items for the next 14 days, active traits, the last journal date, notes edited this week, stale memory sections and sync problems. It stays near 400 tokens.
 
-Working memory keeps each fact in one section. Each section declares when it was verified, how often to review it and which notes it came from; the indexer flags it stale when a source changed after that date, a source is missing, or the review period has passed. Agents refresh only stale sections their task touches, update facts in place, and keep one `was:` line when an old value still explains something.
+Working memory keeps each fact in one section. Each section declares when it was verified, how often to review it and which notes it came from; the indexer flags it stale when a source changed after that date, a source is missing, or the review period has passed. Agents refresh only stale sections their task touches, update facts in place, and keep one `was:` line when an old value still explains something, naming the note that replaced it (`was: <old> (until YYYY-MM-DD; replaced per [[<newer note>]])`).
 
 **Who writes what.** Instruction files change only with the owner's agreement; scripts write data, never instructions (I14):
 

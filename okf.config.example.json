@@ -1,5 +1,7 @@
 {
   "_readme": "Copy to <vault>/AI/okf.config.json and edit. Every key is optional; leave one out to keep the default (see DEFAULTS in cairn/okf_common.py). Paths are vault-relative with / separators. A feature whose note or folder doesn't exist is skipped.",
+  "system_dir": "AI/System",
+  "filing_map": "Wiki/Where Things Go.md",
   "board": {
     "name": "Tasks",
     "dir": "Active/Tasks",
