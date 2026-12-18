@@ -1,6 +1,6 @@
 # Spec: Project factory
 
-- **Status:** Draft
+- **Status:** Implemented (2026-12-18); CI for the stacks unverified until the owner pushes a scaffolded project
 - **Date:** 2026-12-18
 - **Serves:** Journey 4, "From a goal to a project" (`docs/brief.md`)
 - **Door:** one-way, for three reasons: it writes files into the owner's existing repos; it adds a lock-file format (`.cairn/lock.json`) that projects then depend on; and it adds a `## Projects` section to `now.md`, whose format agents read (design §4.4).
@@ -12,6 +12,20 @@ Today `new_project.py` makes one kind of project. That project's CI fails on pur
 The owner wants Cairn to be a strong software factory. It should also run projects that aren't code, such as an animation or a business plan, with the same discipline.
 
 ## What
+
+### 0. Strategy first, then iterate safely
+
+The owner's rule (2026-12-18): the first task in any project is to decide how it will be run. That usually means finding the fastest way to test the question or goal behind it, then iterating. A game, for example, starts with a spec and a fast demo, then goes through many pivots. Fast is fine; what matters is that whatever gets made is safe, and doesn't leave a pile of tech debt when it becomes the final product.
+
+Every project is scaffolded with `docs/strategy.md`, and `.cairn/rules.md` makes filling it in, with the owner, the first task. It holds:
+- **The question:** what this round must answer (from the brief's riskiest assumption), and what counts as answered.
+- **The fastest test:** a demo, mock-up, draft or script, its time box, and what it may fake.
+- **The loop:** how each round runs (build in the scratch zone, try it, decide), and who judges.
+- **Pivots:** a dated log of each pivot: what was learned, and what changed.
+- **Promotion gate:** nothing moves from the scratch zone into the product without a spec and checks; it is rewritten, not copied.
+- **Debt:** every shortcut kept in the product, named, with when it gets paid. An empty list is the goal at "final product".
+
+The playbook skill and `.cairn/rules.md` both say this. The scratch zone stays fast and loose; the line into the product is where safety is enforced.
 
 ### 1. One playbook, two kinds of project
 
@@ -112,20 +126,21 @@ Invariants:
 
 ## Acceptance criteria
 
-- [ ] WHEN `new_project.py` runs with `--kind software --stack python` (or `web`) THE SYSTEM SHALL produce a repo whose own test command and lint pass on the first commit.
-- [ ] WHEN it runs with `--stack swift` on a Mac that has `swift` THE SYSTEM SHALL produce a package whose `swift test` passes. Without `swift`, the test is skipped.
-- [ ] WHEN any stack is scaffolded THE SYSTEM SHALL pin every `uses:` to a 40-character SHA and include Dependabot for github-actions.
-- [ ] WHEN `--kind work` runs THE SYSTEM SHALL create `docs/brief.md`, `docs/rubric.md`, `specs/_TEMPLATE.md`, `drafts/`, `deliverables/` and `reviews/`, plus a `.gitignore` that excludes large media.
-- [ ] WHEN a project is created THE SYSTEM SHALL write `.cairn/rules.md` and `.cairn/lock.json`, and the project's `AGENTS.md` SHALL point to `.cairn/rules.md`.
-- [ ] WHEN a project is created THE SYSTEM SHALL install the secret-scan pre-commit hook, and a commit that holds a fake key SHALL be blocked.
-- [ ] WHEN `--update` runs on a clean repo with outdated managed files THE SYSTEM SHALL commit the new versions on a `cairn-update-<date>` branch and leave `main` unchanged.
-- [ ] IF a managed file was edited locally THEN `--update` SHALL leave that file alone and report it.
-- [ ] IF the repo has uncommitted changes THEN `--update` and `--adopt` SHALL refuse and change nothing.
-- [ ] WHEN `--adopt` runs THE SYSTEM SHALL add only `.cairn/` and the pointer note, and every file that existed before SHALL be byte-identical afterwards.
-- [ ] WHEN the daemon runs THE SYSTEM SHALL list each `status: active` project in the `## Projects` section of `now.md`, with its kind, the date of its last commit and its `next` line. Paused and done projects are left out.
-- [ ] IF a project's repo path is missing THEN its line in `now.md` SHALL say so instead of failing the run.
-- [ ] WHEN a project has had no commit and no status-log entry for 14 days THE SYSTEM SHALL flag it in the weekly review's scorecard.
-- [ ] WHEN the fresh-setup check runs THE SYSTEM SHALL also scaffold one project of each kind and pass.
+- [x] WHEN `new_project.py` runs with `--kind software --stack python` (or `web`) THE SYSTEM SHALL produce a repo whose own test command and lint pass on the first commit.
+- [x] WHEN it runs with `--stack swift` on a Mac that has `swift` THE SYSTEM SHALL produce a package whose `swift test` passes. Without `swift`, the test is skipped.
+- [x] WHEN any stack is scaffolded THE SYSTEM SHALL pin every `uses:` to a 40-character SHA and include Dependabot for github-actions.
+- [x] WHEN `--kind work` runs THE SYSTEM SHALL create `docs/brief.md`, `docs/rubric.md`, `specs/_TEMPLATE.md`, `drafts/`, `deliverables/` and `reviews/`, plus a `.gitignore` that excludes large media.
+- [x] WHEN a project of either kind is created THE SYSTEM SHALL write `docs/strategy.md` with the sections The question, The fastest test, The loop, Pivots, Promotion gate and Debt, and `.cairn/rules.md` SHALL name filling it in as the first task.
+- [x] WHEN a project is created THE SYSTEM SHALL write `.cairn/rules.md` and `.cairn/lock.json`, and the project's `AGENTS.md` SHALL point to `.cairn/rules.md`.
+- [x] WHEN a project is created THE SYSTEM SHALL install the secret-scan pre-commit hook, and a commit that holds a fake key SHALL be blocked.
+- [x] WHEN `--update` runs on a clean repo with outdated managed files THE SYSTEM SHALL commit the new versions on a `cairn-update-<date>` branch and leave `main` unchanged.
+- [x] IF a managed file was edited locally THEN `--update` SHALL leave that file alone and report it.
+- [x] IF the repo has uncommitted changes THEN `--update` and `--adopt` SHALL refuse and change nothing.
+- [x] WHEN `--adopt` runs THE SYSTEM SHALL add only `.cairn/` and the pointer note, and every file that existed before SHALL be byte-identical afterwards.
+- [x] WHEN the daemon runs THE SYSTEM SHALL list each `status: active` project in the `## Projects` section of `now.md`, with its kind, the date of its last commit and its `next` line. Paused and done projects are left out.
+- [x] IF a project's repo path is missing THEN its line in `now.md` SHALL say so instead of failing the run.
+- [x] WHEN a project has had no commit and no status-log entry for 14 days THE SYSTEM SHALL flag it in the weekly review's scorecard.
+- [x] WHEN the fresh-setup check runs THE SYSTEM SHALL also scaffold one project of each kind and pass.
 
 ## Test mapping
 
@@ -133,15 +148,29 @@ Invariants:
 |---|---|
 | stacks pass first commit, pins, Dependabot | `tests/test_new_project.py::Stacks` |
 | work kind layout | `tests/test_new_project.py::WorkKind` |
-| `.cairn/` and lock | `tests/test_new_project.py::Managed` |
+| strategy, `.cairn/` and lock | `tests/test_new_project.py::Managed`, `::Scaffold` |
 | hook blocks a key | `tests/test_new_project.py::Hook` |
-| update, local edits, refuse when dirty, adopt | `tests/test_project_update.py` |
+| update, local edits, refuse when dirty, adopt | `tests/test_new_project.py::Update`, `::Adopt` |
 | now.md projects, missing repo | `tests/test_okf.py::NowProjects` |
 | weekly stale flag | `tests/test_okf.py::ProjectStale` |
 | fresh setup | `scripts/fresh_setup_check.py` steps `project_software`, `project_work` |
 
+## Results (2026-12-18)
+
+- Built: `new_project.py` (kinds, stacks, `.cairn/`, `--update`, `--adopt`), `secret_scan.py --repo`, `check_links.py`, projects in `now.md` (`okf_memory.pointer_projects`, `stale_projects`) and the scorecard's **Projects** block; the starter `project_bootstrap`, `project_playbook` and `weekly_review` skills; three fresh-setup steps (16 of 16 pass).
+- Order slip: the code was written before its tests, not after. The tests were then written from this spec's criteria and pass; noted so the next feature keeps the order.
+- Checked on this Mac: python stack (tests pass, CI's base checks pass), web stack (`npm install`, `tsc`, Vitest pass; run with `CAIRN_NETWORK_TESTS=1`). Not checked: the swift stack, because this Mac has Command Line Tools without XCTest; `swift test` runs on CI's macOS runner. No scaffolded project's CI has run on GitHub yet.
+- Found by the fresh-setup check: a pointer note written from outside the vault trips the edit checker. `new_project.py` now prints the `vault_guard.py --accept` line, and the check accepts the notes as the owner would.
+- npm 11 warns that esbuild's install script isn't in `allowScripts`; it still installs and runs. CI uses Node 22 (npm 10), which doesn't ask.
+- Known limit (debt, accepted): a project that adds its own steps to `.github/workflows/ci.yml` stops getting Cairn's CI updates for that file; `--update` reports it as edited each time. Splitting CI into a managed workflow and a project-owned one would fix it if it starts to bite.
+- Decision: a scaffold records `<commit>+dev` in the lock when Cairn's template has uncommitted changes, rather than refusing as `install.py` does; the lock's hashes, not the version, are what `--update` relies on.
+
+## Decisions (were open questions, settled 2026-12-18)
+
+1. Work projects live in `~/Projects/<slug>` (config key `work_dir`); software stays in `~/Code`.
+2. No iOS app target yet: the swift stack is a SwiftPM package. An app target (XcodeGen or Tuist) comes when a real iOS project needs it.
+3. No game-engine stack until a project picks one.
+
 ## Open questions
 
-1. **Where do work projects live?** The proposal is `~/Projects/<slug>` (new config key `work_dir`), keeping `~/Code` for software. An animation's sources may belong in iCloud instead.
-2. **iOS apps.** A SwiftPM package tests cleanly in CI, but an iOS app target needs an Xcode project, generated by XcodeGen or Tuist. Should that come in this spec, or in a follow-up once a real iOS project needs it?
-3. **Game engine.** Godot, or none until a project picks one?
+- None.

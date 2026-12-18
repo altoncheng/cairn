@@ -1,0 +1,20 @@
+
+# Large media stays out of git (list where it lives in deliverables/README.md)
+*.mov
+*.mp4
+*.m4v
+*.avi
+*.mkv
+*.wav
+*.aif
+*.aiff
+*.psd
+*.psb
+*.blend
+*.blend1
+*.aep
+*.prproj
+*.fcpbundle/
+*.exr
+renders/
+exports/

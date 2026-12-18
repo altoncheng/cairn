@@ -130,7 +130,11 @@ The repo is where Cairn is developed; a vault runs an installed copy. `install.p
 
 ### 3.8 Projects from specs, C5
 
-`new_project.py "<Name>" "<one line>"` copies `templates/project` to `<projects_dir>/<slug>`, fills the project name into its `AGENTS.md`, makes the first commit and writes one pointer note, `Wiki/1-Projects/<Name>/<Name>.md`, with `repo:` in its frontmatter. The vault holds why and status; the repo holds code, specs and tests. Nothing is duplicated between them.
+`new_project.py "<Name>" "<one line>" [--kind software|work] [--stack python|web|swift|none]` builds a project from layers in `templates/project/`: `common/` (the project's own `AGENTS.md`, the brief, `docs/strategy.md`), the kind (`software/`: `experiments/`, the prototype skill and the reviewer agent; `work/`: `drafts/`, `deliverables/`, `reviews/`, `docs/rubric.md` and a media `.gitignore`), and for software the stack (`stacks/<stack>/`: a starter, one passing test, lint config). Software goes in `projects_dir`, work in `work_dir`. It makes the first commit, on which CI passes, installs the secret-scan pre-commit hook and writes one pointer note, `<projects_notes>/<Name>/<Name>.md`, with `kind`, `status`, `next` and `repo` in its frontmatter. The vault holds why and status; the project holds the work. Nothing is duplicated between them. Spec: [`specs/project-factory.md`](../specs/project-factory.md).
+
+**Cairn-managed files.** The rules every project shares are not copied into its `AGENTS.md`: they live in `.cairn/rules.md` (from `templates/project/rules/common.md` plus the kind's section), beside `.cairn/secret_scan.py` and `.cairn/check_links.py` (copies of the scripts in `cairn/`, so a project needs nothing outside itself), the CI workflow (`templates/project/ci/base.yml` plus the stack's steps, actions pinned to SHAs), Dependabot, the spec template, and for software the reviewer agent and prototype skill. `.cairn/lock.json` records the Cairn commit, kind, stack and each managed file's SHA-256. `--update <repo>` rewrites a managed file only if it still matches the lock (Cairn wrote it and nobody changed it), adds missing ones, and leaves any other copy alone and reports it; the changes are committed on a new branch `cairn-update-<date>`, never the current one. `--adopt <repo> <Name>` brings an existing repo in by adding `.cairn/` only, on `cairn-adopt-<date>`, and lists the template files it lacks; a later `--update` then adds those that are missing and keeps the repo's own versions of the rest. Both refuse a repo with uncommitted changes. Nothing is pushed.
+
+**Strategy first.** Every project's first task is `docs/strategy.md`: the question this round answers, the fastest test, the loop, a dated pivot log, the promotion gate (scratch zone to product only through a spec and checks) and named debt. Work projects use the same playbook with a rubric and fresh-context reviews in place of tests.
 
 **Process scales with the work.** Every request is sized first, lightest by default (the starter `AGENTS.md` holds the rule; the `project_playbook` skill holds the rest, loaded only when needed):
 
@@ -166,6 +170,8 @@ tags: [project, active]
 author: ai               # only on notes an AI wrote mostly itself
 ```
 
+Project pointer notes (`<projects_notes>/<Name>/<Name>.md`) add `kind: software|work`, `status: active|paused|done`, `next: <one line>` and `repo: <path>`; their `## Status log` holds `- YYYY-MM-DD: …` lines. A note without `status` isn't listed.
+
 ### 4.3 Cards
 
 ```yaml
@@ -189,6 +195,8 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | Traits | `### Name` items under `## Active`, each with a `**What:**` line |
 | Working memory sections | `## Title`, then `> verified YYYY-MM-DD · review every N days · sources: [[A]], [[B]]` |
 | Coming up | `- YYYY-MM-DD: what` bullets under working memory's `## Coming up` |
+| now.md projects | `## Projects (N active, …)`, one line per active pointer note: `- Name (kind) · last commit YYYY-MM-DD · next: …`, or `· repo missing: <path>`; never cut for length (at most 9 lines) |
+| Scorecard projects | a `**Projects**` block on the Review Growth card, `- Name: no commit or status-log entry for N days. Keep, change or kill?`, only when an active project has been quiet 14 days |
 | Health line | first lines of `AI/System/log.md`: `> last_run: …` and `> health: …`; the health part lists memory, AI mode, sync, the context budget (`okf_budget.py`, from the budget note), vectors and the installed Cairn version |
 
 ### 4.5 Database
@@ -216,8 +224,9 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
 | `vault_guard.py` | `--init`, `--accept <path>`, `--hook` | baseline and history in the data folder |
-| `secret_scan.py` | `--staged`, `--history`, `--install-hook` | nothing, or `.git/hooks/pre-commit` |
-| `new_project.py <Name> [desc]` | | new repo, pointer note |
+| `secret_scan.py` | `--staged`, `--history`, `--install-hook`; `--repo <path>` for a project instead of the vault | nothing, or `.git/hooks/pre-commit` |
+| `check_links.py [root]` | | nothing (exit 1 on a broken relative Markdown link) |
+| `new_project.py <Name> [desc]` | `--kind software\|work`, `--stack python\|web\|swift\|none`; `--update <repo>`; `--adopt <repo> <Name> [desc]` | new project folder, `.cairn/`, pointer note; update and adopt commit on a new branch |
 | `eval/make_copies.py` | `--vault`, `--out`, `--tasks`, `--memory`, `--scripts`, `--no-index` | snapshot and condition copies in the eval folder (outside the vault) |
 | `eval/run.py` | `--out`, `--tasks`, `--max-runs`, `--fixed`, `--model` | one result file per run |
 | `eval/grade.py` | `--out`, `--tasks`, `--model`, `--owner-sheet`, `--n` | one grade file per run; the owner's blind sheet |
@@ -242,7 +251,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing.
 12. **I12, portable.** Standard library on Python 3.10+ (PyYAML only in the indexer; was 3.7+ until 2026-12-15); optional vector search uses `numpy`, `onnxruntime` and `tokenizers`, and everything else works without them, search falling back to keyword only; paths joined per OS; vault-relative paths stay under 175 characters.
 13. **I13, nothing personal in the repo.** Every commit passes the privacy scan (pre-commit and CI).
-14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own.
+14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own. A project's `.cairn/rules.md` is Cairn's file, not the project's: `new_project.py --update` may change it, but only on a branch the owner reviews and merges, and only while it still matches the lock.
 
 ## 6. Decisions
 

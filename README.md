@@ -12,7 +12,7 @@ Cairn is a set of plain notes, a few Python scripts and one rules file that turn
 | **2. The AI can navigate it** | `okf_daemon.py` keeps a full-text index (SQLite FTS5) and a master `index.md`, and writes `now.md`: what's active right now, in about 400 tokens |
 | **3. Instructions that stay current** | One `AGENTS.md` every agent reads first, memory in tiers by how fast it changes, with stale sections flagged on every run, and an edit checker that stops an agent when it damages a note |
 | **4. Tasks, goals and check-ins** | A Bases kanban board, a goals note with numeric targets, and a weekly card that rebuilds its own scorecard from what you already do (journal entries, habit cards, commits, releases). Monthly and quarterly check-in cards too |
-| **5. Projects built from specs** | A playbook that scales with the work (questions and small fixes skip it; big or hard-to-undo builds get a brief, a prototype, specs, tests and a keep-or-kill check), a project template, and a script that scaffolds a repo with one pointer note in the vault |
+| **5. Projects built from specs** | A playbook that scales with the work (questions and small fixes skip it; big or hard-to-undo builds get a brief, a prototype, specs, tests and a keep-or-kill check), project templates for software (Python, web, Swift, with CI green from the first commit) and for other work (an animation, a business plan: drafts, a rubric and fresh-context reviews), shared rules each project keeps in step with Cairn, and active projects shown in the daily snapshot |
 
 The loop: capture anything on the board from your phone → the scripts propose homes for thoughts → the wiki gets distilled → goals and traits show up on the weekly card → projects get specs → the agent reads it all through the index and `now.md`.
 
@@ -44,11 +44,12 @@ cairn/                 the scripts (one job each; see each file's docstring)
   okf_wiki_lint.py     monthly wiki health report
   okf_sync_tidy.py     cloud-sync debris and wrong-config-folder warnings
   okf_mind_review.py   what's new in the journal since the last review
-  secret_scan.py       pre-commit check: no keys, tokens or never-commit files in the vault's git
-  new_project.py       scaffold a project repo plus its vault note
+  secret_scan.py       pre-commit check: no keys, tokens or never-commit files (vault or project)
+  new_project.py       start a project (software or work), update or adopt one, plus its vault note
+  check_links.py       broken-link check that projects run in CI
   init.py              set up a vault
 templates/vault/       the starter vault
-templates/project/     the project template
+templates/project/     the project template: common, kind and stack layers, shared rules
 tests/                 the test suite, standard library only
 specs/                 what's being built next, sized with the playbook
 docs/                  brief, design, method, setup, incidents

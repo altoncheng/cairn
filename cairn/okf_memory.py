@@ -43,6 +43,9 @@ GAME_DIR = rel(cfg("growth", "game_dir"))        # optional growth game; "" = no
 GAME = cfg("growth", "game_name")                # its name in the text, e.g. "My Game"; "" = none
 CAMPS_DIR = os.path.join(GAME_DIR, "Camps") if GAME_DIR else ""
 
+PROJECT_NOTES = rel(cfg("projects_notes"))
+PROJECT_STALE_DAYS = 14
+_LOG_DATE = re.compile(r"^\s*[-*]\s+(\d{4}-\d{2}-\d{2})\b", re.MULTILINE)
 NOW_CHAR_CAP = 1600          # ~400 tokens
 UPCOMING_DAYS = 14
 PRACTICES_FILE = rel(cfg("growth", "traits"))
@@ -222,6 +225,53 @@ def last_commit(repo):
     except (OSError, subprocess.SubprocessError):
         return ""
     return _short(out.stdout.strip(), 60)
+
+
+def pointer_projects(vault):
+    """Projects from their pointer notes (<projects_notes>/<Name>/<Name>.md) that carry a `status`.
+    Dicts: name, kind, status, next, repo, repo_missing, last_commit (date or None), last_log (date or None)."""
+    root = os.path.join(vault, PROJECT_NOTES)
+    out = []
+    if not PROJECT_NOTES or not os.path.isdir(root):
+        return out
+    for name in sorted(os.listdir(root)):
+        path = os.path.join(root, name, name + ".md")
+        try:
+            with open(path, encoding="utf-8") as f:
+                fm_text, body = extract_frontmatter(f.read())
+        except (OSError, UnicodeDecodeError):
+            continue
+        fields = simple_fields(fm_text)
+        if not fields.get("status"):
+            continue
+        repo = fields.get("repo", "")
+        missing = bool(repo) and not os.path.isdir(os.path.expanduser(repo))
+        commit = last_commit(repo)[:10] if repo and not missing else ""
+        logs = sorted(_LOG_DATE.findall(body.split("## Status log", 1)[1])) if "## Status log" in body else []
+        out.append({"name": name, "kind": fields.get("kind", ""), "status": fields["status"],
+                    "next": fields.get("next", ""), "repo": repo, "repo_missing": missing,
+                    "last_commit": _date(commit), "last_log": _date(logs[-1]) if logs else None})
+    return out
+
+
+def _date(text):
+    try:
+        return datetime.date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def stale_projects(vault, today, days=PROJECT_STALE_DAYS, projects=None):
+    """Active projects with no commit and no status-log entry in `days`, each with `idle` (days)."""
+    out = []
+    for p in projects if projects is not None else pointer_projects(vault):
+        if p["status"] != "active":
+            continue
+        seen = [d for d in (p["last_commit"], p["last_log"]) if d]
+        if seen and (today - max(seen)).days < days:
+            continue
+        out.append(dict(p, idle=(today - max(seen)).days if seen else None))
+    return out
 
 
 def latest_camp(vault):
@@ -420,6 +470,25 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
         return lines
 
     active_practices = practices(vault)
+    active_projects = [p for p in pointer_projects(vault) if p["status"] == "active"]
+
+    def pointer_lines():
+        if not active_projects:
+            return []
+        lines = ["## Projects (%d active, from %s; status and next live in each note)"
+                 % (len(active_projects), PROJECT_NOTES)]
+        for p in active_projects[:8]:
+            parts = ["%s (%s)" % (p["name"], p["kind"] or "?")]
+            if p["repo_missing"]:
+                parts.append("repo missing: " + p["repo"])
+            elif p["last_commit"]:
+                parts.append("last commit " + p["last_commit"].isoformat())
+            if p["next"]:
+                parts.append("next: " + _short(p["next"], 60))
+            lines.append("- " + " · ".join(parts))
+        if len(active_projects) > 8:
+            lines.append("- …and %d more" % (len(active_projects) - 8))
+        return lines
 
     def practice_lines():
         if not active_practices:
@@ -451,10 +520,11 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
                          + (" …and %d more" % (len(twins) - 5) if len(twins) > 5 else ""))
         return lines
 
-    # Shrink the lists until the body fits the cap. Sync, memory health, Coming up and Traits are never cut.
+    # Shrink the lists until the body fits the cap. Sync, memory health, Coming up, Traits and
+    # Projects (at most 9 lines) are never cut.
     for n_proj, n_next, n_recent in ((5, 10, 10), (3, 6, 6), (2, 4, 3), (0, 2, 0)):
         body = []
-        for part in (sync_lines(), memory_lines(), upcoming_lines(), practice_lines(), project_lines(n_proj), next_lines(n_next), life_lines(n_recent)):
+        for part in (sync_lines(), memory_lines(), upcoming_lines(), practice_lines(), pointer_lines(), project_lines(n_proj), next_lines(n_next), life_lines(n_recent)):
             if part:
                 body += part + [""]
         text = "\n".join(body)

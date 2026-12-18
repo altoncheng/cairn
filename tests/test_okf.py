@@ -202,11 +202,11 @@ class Init(unittest.TestCase):
 
     def test_project_template_has_brief_and_sized_spec(self):
         project = os.path.join(os.path.dirname(self.init.TEMPLATE), "project")
-        with open(os.path.join(project, "docs", "brief.md"), encoding="utf-8") as fh:
+        with open(os.path.join(project, "common", "docs", "brief.md"), encoding="utf-8") as fh:
             brief = fh.read()
         for heading in ("## Problem", "## Goal", "## Journeys", "## Riskiest assumption", "## Kill criteria"):
             self.assertIn(heading, brief)
-        with open(os.path.join(project, "specs", "_TEMPLATE.md"), encoding="utf-8") as fh:
+        with open(os.path.join(project, "software", "specs", "_TEMPLATE.md"), encoding="utf-8") as fh:
             spec = fh.read()
         for part in ("**Serves:**", "**Door:**", "WHEN <", "THE SYSTEM SHALL"):
             self.assertIn(part, spec)
@@ -220,27 +220,6 @@ class SystemFiles(Sandbox):
         self.assertIn("# Working Memory", self.read("AI/Memory/working_memory.md"))
         self.assertNotIn("{{", self.read("AI/Memory/working_memory.md"))
         self.assertFalse(os.path.exists(os.path.join(self.vault, "Active", "Journal.md")))  # user data: never
-
-
-class NewProject(Sandbox):
-    def test_scaffolds_repo_and_pointer_note(self):
-        import new_project
-        self.assertEqual(new_project.slugify("My Game: Tides!"), "my-game-tides")
-        code = os.path.join(self.root, "code")
-        repo, note = new_project.new_project("Tide Game", "a game: about tides", projects_dir=code,
-                                             vault=self.vault, today=datetime.date(2027, 2, 1), git=False)
-        self.assertEqual(repo, os.path.join(code, "tide-game"))
-        for named in ("AGENTS.md", "docs/brief.md"):
-            with open(os.path.join(repo, named)) as fh:
-                text = fh.read()
-            self.assertNotIn("<PROJECT NAME>", text)
-            self.assertIn("Tide Game", text)
-        self.assertTrue(os.path.isdir(os.path.join(repo, "specs")))
-        text = self.read("Wiki/1-Projects/Tide Game/Tide Game.md")
-        self.assertTrue(extract_frontmatter(text)[0])
-        self.assertIn("started: 2027-02-01", text)
-        with self.assertRaises(FileExistsError):
-            new_project.new_project("Tide Game", projects_dir=code, vault=self.vault, git=False)
 
 
 class ExtractFrontmatter(unittest.TestCase):
@@ -441,6 +420,11 @@ class SecretScan(Sandbox):
         r = self.run_script("secret_scan.py", "--history")
         self.assertEqual(r.returncode, 1)
         self.assertIn("password or secret assignment", r.stderr)
+
+    def test_default_never_commit_matches_okf_common(self):
+        import secret_scan
+        from okf_common import DEFAULTS
+        self.assertEqual(tuple(DEFAULTS["secrets"]["never_commit"]), secret_scan.NEVER_COMMIT)
 
     def test_install_hook_writes_once_and_keeps_an_existing_hook(self):
         r = self.run_script("secret_scan.py", "--install-hook")
@@ -685,6 +669,69 @@ class MemoryTiers(Sandbox):
         self.assertEqual(self.m.health_line([("Jobs", ["x"])], "claude subscription"),
                          "> health: memory 1 stale (Jobs) · descriptions claude subscription"
                          " · snapshot AI/Memory/now.md")
+
+
+class NowProjects(MemoryTiers):
+    """Pointer notes in Wiki/1-Projects feed now.md's Projects section (specs/project-factory.md)."""
+
+    def project(self, name, status="active", kind="software", nxt="fill in the strategy", repo="", log=""):
+        self.write("Wiki/1-Projects/%s/%s.md" % (name, name),
+                   "---\ntype: Project\nkind: %s\nstatus: %s\nnext: %s\nrepo: %s\n---\n# %s\n\n"
+                   "## Status log\n\n%s" % (kind, status, nxt, repo, name, log))
+
+    def repo_with_commit(self, day):
+        repo = os.path.join(self.root, "r-" + day)
+        os.makedirs(repo, exist_ok=True)
+        env = dict(os.environ, GIT_AUTHOR_DATE=day + "T12:00:00", GIT_COMMITTER_DATE=day + "T12:00:00",
+                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
+        for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", "-C", repo] + args, check=True, env=env, capture_output=True)
+        return repo
+
+    def test_active_projects_listed_others_left_out(self):
+        repo = self.repo_with_commit("2026-12-05")
+        self.project("Tide Game", repo=repo, nxt="playable demo of one wave")
+        self.project("Pitch", kind="work", nxt="draft the market section")
+        self.project("Old", status="paused")
+        self.project("Shipped", status="done")
+        now = self.m.build_now(self.vault, self.today, stale=[])
+        section = now.split("## Projects", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Tide Game (software) · last commit 2026-12-05 · next: playable demo of one wave", section)
+        self.assertIn("Pitch (work) · next: draft the market section", section)
+        self.assertNotIn("Old", section)
+        self.assertNotIn("Shipped", section)
+
+    def test_missing_repo_said_not_fatal(self):
+        self.project("Lost", repo=os.path.join(self.root, "gone"))
+        now = self.m.build_now(self.vault, self.today, stale=[])
+        self.assertIn("Lost (software) · repo missing", now)
+
+    def test_no_pointer_projects_no_section(self):
+        self.assertNotIn("## Projects (", self.m.build_now(self.vault, self.today, stale=[]))
+
+    def test_stale_after_14_days_without_commit_or_log(self):
+        old = self.repo_with_commit("2026-11-01")
+        self.project("Quiet", repo=old)
+        self.project("Logged", repo=old, log="- 2026-12-01: decided to pivot\n")
+        self.project("Fresh", repo=self.repo_with_commit("2026-12-06"))
+        stale = {p["name"] for p in self.m.stale_projects(self.vault, self.today)}
+        self.assertEqual(stale, {"Quiet"})
+
+
+class ProjectStale(Sandbox):
+    def test_weekly_scorecard_asks_keep_change_or_kill(self):
+        import okf_scorecard
+        self.write("Wiki/1-Projects/Quiet/Quiet.md",
+                   "---\ntype: Project\nkind: work\nstatus: active\nnext: x\n---\n## Status log\n\n"
+                   "- 2026-11-01: started\n")
+        body = okf_scorecard.build_body(self.vault, datetime.date(2026, 12, 7), repo_list=[], measures=[])
+        self.assertIn("**Projects**", body)
+        self.assertIn("Quiet: no commit or status-log entry for 36 days. Keep, change or kill?", body)
+        self.write("Wiki/1-Projects/Quiet/Quiet.md",
+                   "---\ntype: Project\nkind: work\nstatus: active\nnext: x\n---\n## Status log\n\n"
+                   "- 2026-12-01: drafted\n")
+        self.assertNotIn("**Projects**", okf_scorecard.build_body(self.vault, datetime.date(2026, 12, 7),
+                                                                  repo_list=[], measures=[]))
 
 
 class Scorecard(Sandbox):

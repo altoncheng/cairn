@@ -20,3 +20,4 @@ secret_scan.py
 !init.py
 !install.py
 !new_project.py
+!check_links.py

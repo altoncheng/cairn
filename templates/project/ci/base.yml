@@ -1,0 +1,24 @@
+# Managed by Cairn (new_project.py --update). Add project steps after the marked line;
+# a locally edited copy is left alone by --update and reported.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: {{RUNS_ON}}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Secret scan (whole history)
+        run: python3 .cairn/secret_scan.py --repo . --history
+      - name: Markdown links
+        run: python3 .cairn/check_links.py .
+{{STACK_STEPS}}

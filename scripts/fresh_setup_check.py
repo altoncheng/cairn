@@ -7,6 +7,7 @@ Runs init.py, install.py (twice), then the installed copies in <vault>/AI/Script
 cron does: no OKF_VAULT_PATH or OKF_CONFIG, so each script must find the vault from where it
 sits. AI is off. Spec: specs/fresh-setup.md. Standard library only (the daemon needs PyYAML).
 """
+import json
 import os
 import shutil
 import sqlite3
@@ -140,12 +141,60 @@ def git_and_hook(c):
     c.git("commit", "-q", "-m", "fresh vault")       # runs the hook; a block fails the step
 
 
+def _new_project(c, *args):
+    """new_project.py against the fresh vault, with project folders inside the check's temp root."""
+    path = os.path.join(c.vault, "AI", "okf.config.json")
+    with open(path, encoding="utf-8") as fh:
+        conf = json.load(fh)
+    conf.update(projects_dir=os.path.join(c.root, "code"), work_dir=os.path.join(c.root, "work"))
+    conf_path = os.path.join(c.root, "project-config.json")
+    with open(conf_path, "w", encoding="utf-8") as fh:
+        json.dump(conf, fh)
+    saved = dict(c.env)
+    c.env.update(OKF_VAULT_PATH=c.vault, OKF_CONFIG=conf_path)
+    try:
+        return c.repo("new_project.py", *args)
+    finally:
+        c.env = saved
+
+
+def project_software(c):
+    _new_project(c, "Tide Game", "a game about tides", "--stack", "python")
+    repo = os.path.join(c.root, "code", "tide-game")
+    c.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=repo)
+    c.run([sys.executable, ".cairn/check_links.py", "."], cwd=repo)
+    c.run([sys.executable, ".cairn/secret_scan.py", "--repo", ".", "--history"], cwd=repo)
+    if c.run(["git", "-C", repo, "status", "--porcelain"]).strip():
+        raise StepFailed("the new project's first commit left files uncommitted")
+    c.installed("vault_guard.py", "--accept", "Wiki/1-Projects/Tide Game/Tide Game.md")
+
+
+def project_work(c):
+    _new_project(c, "Pitch", "a business plan", "--kind", "work")
+    repo = os.path.join(c.root, "work", "pitch")
+    for rel in ("docs/strategy.md", "docs/rubric.md", ".cairn/rules.md", ".cairn/lock.json"):
+        if not os.path.isfile(os.path.join(repo, rel)):
+            raise StepFailed("work project is missing " + rel)
+    c.run([sys.executable, ".cairn/check_links.py", "."], cwd=repo)
+    c.installed("vault_guard.py", "--accept", "Wiki/1-Projects/Pitch/Pitch.md")
+
+
+def daemon_sees_projects(c):
+    c.installed("okf_daemon.py")
+    with open(os.path.join(c.vault, "AI/Memory/now.md"), encoding="utf-8") as fh:
+        now = fh.read()
+    for line in ("Tide Game (software)", "Pitch (work)"):
+        if line not in now:
+            raise StepFailed("now.md does not list %r:\n%s" % (line, now))
+
+
 def guard_strict(c):
     c.installed("vault_guard.py")
 
 
 STEPS = [init, install, install_again, guard_baseline, daemon, daemon_again, filer,
-         sync_tidy, wiki_lint, mind_review, search, git_and_hook, guard_strict]
+         sync_tidy, wiki_lint, mind_review, search, git_and_hook, project_software, project_work,
+         daemon_sees_projects, guard_strict]
 
 
 def run(steps=STEPS, root=None, log=print):

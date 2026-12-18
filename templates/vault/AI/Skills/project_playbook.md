@@ -36,6 +36,18 @@ Fill in `docs/brief.md` in the repo; keep it to one page. Research behind it (co
 4. **Riskiest assumption:** the one belief that, if false, makes the project pointless. Mark it *value* (will I use it?) or *feasibility* (can it be built?).
 5. **Kill criteria:** what you'll see that means stop or change course, written now so a sunk cost can't argue later.
 
+## Phase 0.5: strategy (every project, before building)
+
+The first task in any project is deciding how it runs; fill in `docs/strategy.md` with the owner. Most projects are iterative (a game starts with a spec and a fast demo, then pivots many times), so plan for rounds, not one pass:
+
+1. **The question:** what this round must answer, from the riskiest assumption, and what counts as answered.
+2. **The fastest test:** the cheapest demo, mock-up, draft or script that answers it, with a time box and what it may fake.
+3. **The loop:** build in the scratch zone, try it, decide (keep, pivot or drop), and who judges.
+4. **Pivots:** a dated line each time the plan changes, with what was learned.
+5. **Promotion gate and debt:** nothing reaches the product without a spec and checks; any shortcut that stays is named with when it gets paid. Fast is fine; what reaches the product must be safe and carry no hidden debt.
+
+This applies to work projects too (an animation, a business plan): there the scratch zone is `drafts/`, the checks are the spec plus `docs/rubric.md`, reviewed in a fresh context.
+
 ## Phase 1: prototype (two-way doors)
 
 - Build only what tests the riskiest assumption, in `experiments/` (the repo's `prototype` skill). A throwaway screen for a workflow risk; a raw script on real data for a feasibility risk.

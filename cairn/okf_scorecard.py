@@ -326,6 +326,14 @@ def build_body(vault, today, now=None, data_dir=DATA_DIR, repo_list=None, measur
         lines.append("**Traits**" + ((" (in %s; mark them in the camp)" % mem.GAME if mem.GAME else " (mark them in the camp)") if game else ""))
         lines += ["- %s: %s" % (n, w) if w else "- " + n for n, w in traits]
         lines.append("")
+    stale = mem.stale_projects(vault, today)
+    if stale:
+        lines.append("**Projects**")
+        for p in stale:
+            lines.append("- %s: %s. Keep, change or kill?" % (p["name"], "no commit or status-log entry for %d days"
+                                                             % p["idle"] if p["idle"] is not None
+                                                             else "no commit or status-log entry yet"))
+        lines.append("")
     lines += ["**Steps**",
               "1. Read the scorecard. Which one needs attention this week? If it needs an action, add a card."]
     if game:

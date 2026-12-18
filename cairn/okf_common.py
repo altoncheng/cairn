@@ -33,7 +33,9 @@ DEFAULTS = {
     "memory_dir": "AI/Memory",
     "system_dir": "AI/System",              # generated index.md, log.md, log_archive.md
     "budget_note": "AI/System/Context Budget.md",  # token budgets per instruction file; "" = off
-    "projects_dir": "~/Code",               # where new_project.py puts new repos
+    "projects_dir": "~/Code",               # where new_project.py puts software projects
+    "work_dir": "~/Projects",               # ...and work projects (animation, plans, writing)
+    "projects_notes": "Wiki/1-Projects",    # one pointer note per project: <dir>/<Name>/<Name>.md
     "board": {
         "name": "Tasks",                    # the `board:` property of its cards
         "dir": "Active/Tasks",              # card folder (Bases board: <dir>.base beside it)

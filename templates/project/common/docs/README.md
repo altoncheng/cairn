@@ -5,7 +5,8 @@ Vendor-neutral markdown that agents and humans both load: design pillars, art st
 This folder is the 95%: agents and skills are thin wrappers that point here. Write the artifact when the domain becomes real (picked an art direction → art-style-guide.md), not before.
 
 Always present:
-- `brief.md`: the problem, goal, journeys, riskiest assumption and kill criteria. Written before any code; every spec names one of its journeys
+- `brief.md`: the problem, goal, journeys, riskiest assumption and kill criteria. Written before any building; every spec names one of its journeys
+- `strategy.md`: how the project runs: the question this round answers, the fastest test, the loop, pivots, the promotion gate and named debt. The first task fills it in
 - `open-questions.md`: the prototype queue
 
 Suggested artifacts as a project matures:
