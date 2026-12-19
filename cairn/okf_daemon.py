@@ -9,7 +9,7 @@ import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, utc_stamp, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
+from okf_common import (job_start, VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, utc_stamp, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -552,4 +552,6 @@ def main():
     print("OKF Zero-Touch Daemon finished.")
 
 if __name__ == '__main__':
+    if not job_start("okf_daemon"):
+        raise SystemExit(0)
     main()

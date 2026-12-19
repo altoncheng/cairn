@@ -37,7 +37,7 @@ import os
 import re
 import subprocess
 
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, rel
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, rel, write_if_unchanged
 import okf_memory as mem
 
 GOALS_FILE = rel(cfg("growth", "goals"))
@@ -409,9 +409,8 @@ def write_card_template(vault=VAULT_PATH, today=None, now=None, data_dir=DATA_DI
     strip = lambda s: re.sub(r"Numbers as of [^,]*,", "", s)
     if strip(text[m.end():]) == strip(body):
         return False
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(m.group(1) + body)
-    return True
+    # an edit made meanwhile wins; the next run rewrites the body from fresh text
+    return write_if_unchanged(path, text, m.group(1) + body)
 
 
 if __name__ == "__main__":

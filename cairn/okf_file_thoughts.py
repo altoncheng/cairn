@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from okf_common import VAULT_PATH, DATA_DIR, load_env, ask_claude, in_card_folder, cfg, rel  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, load_env, ask_claude, in_card_folder, cfg, rel, job_start, write_if_unchanged  # noqa: E402
 
 import bases_cards as bc  # noqa: E402
 split_card = bc.split_card
@@ -174,30 +174,50 @@ def file_to_value(path, heading):
 
 # ---------------------------------------------------------------- filing
 
+def section_span(lines, heading):
+    """(heading line index or -1, end index) of `heading`'s section: up to the next
+    heading of the same or higher level; the whole page if heading is empty. None if
+    the heading isn't there exactly once."""
+    if not heading:
+        return -1, len(lines)
+    hits = [i for i, l in enumerate(lines)
+            if _HEADING.match(l) and _HEADING.match(l).group(2).strip() == heading]
+    if len(hits) != 1:
+        return None
+    level = len(_HEADING.match(lines[hits[0]]).group(1))
+    for j in range(hits[0] + 1, len(lines)):
+        m = _HEADING.match(lines[j])
+        if m and len(m.group(1)) <= level:
+            return hits[0], j
+    return hits[0], len(lines)
+
+
+def already_filed(text, heading, entry):
+    """True if the entry's lines already sit together in `heading`'s section (an
+    earlier run filed it, then couldn't archive the card)."""
+    lines = text.split("\n")
+    span = section_span(lines, heading)
+    if span is None or not entry:
+        return False
+    body = lines[span[0] + 1:span[1]]
+    n = len(entry)
+    return any(body[i:i + n] == entry for i in range(len(body) - n + 1))
+
+
 def insert_entry(text, heading, entry):
     """Text with entry appended at the end of `heading`'s section (before the next
     heading of the same or higher level), or at the end of the page if heading is
     empty. None if the heading isn't there exactly once."""
     lines = text.split("\n")
-    if heading:
-        hits = [i for i, l in enumerate(lines)
-                if _HEADING.match(l) and _HEADING.match(l).group(2).strip() == heading]
-        if len(hits) != 1:
-            return None
-        level = len(_HEADING.match(lines[hits[0]]).group(1))
-        end = len(lines)
-        for j in range(hits[0] + 1, len(lines)):
-            m = _HEADING.match(lines[j])
-            if m and len(m.group(1)) <= level:
-                end = j
-                break
-    else:
-        end = len(lines)
+    span = section_span(lines, heading)
+    if span is None:
+        return None
+    start, end = span
     at = end
     while at > 0 and not lines[at - 1].strip():
         at -= 1
-    if heading and at <= hits[0] + 1:
-        at = hits[0] + 1          # empty section: right under the heading
+    if heading and at <= start + 1:
+        at = start + 1            # empty section: right under the heading
         new = lines[:at] + [""] + entry + lines[at:]
     else:
         new = lines[:at] + entry + lines[at:]
@@ -228,6 +248,10 @@ def file_card(vault, card, today, dry_run=False):
         return "skip (empty card): %s" % card.title[:60]
     with open(path, encoding="utf-8") as f:
         old = f.read()
+    if already_filed(old, heading, entry):
+        if dry_run:
+            return "[dry run] already filed, would archive: %s" % card.title[:60]
+        return _archive_filed(card, today, "already filed in %s › %s" % (rel, heading or "(end)"))
     new = insert_entry(old, heading, entry)
     if new is None:
         return "skip (heading %r not found once in %s): %s" % (heading, rel, card.title[:60])
@@ -238,14 +262,31 @@ def file_card(vault, card, today, dry_run=False):
         return "REFUSED (verification failed) for %s: %s" % (rel, card.title[:60])
     if dry_run:
         return "[dry run] would file into %s › %s: %s" % (rel, heading or "(end)", card.title[:60])
-    bc.atomic_write(path, new)
+    if not _card_unchanged(card):
+        return "skip (card changed while filing, will retry): %s" % card.title[:60]
+    if not write_if_unchanged(path, old, new):
+        return "skip (%s changed while filing, will retry): %s" % (rel, card.title[:60])
     _accept_guard(vault, rel)
+    return _archive_filed(card, today, "filed into %s › %s" % (rel, heading or "(end)"))
+
+
+def _card_unchanged(card):
+    try:
+        with open(card.path, encoding="utf-8") as f:
+            return f.read() == card.read_text
+    except FileNotFoundError:
+        return False
+
+
+def _archive_filed(card, today, done):
     swap_label(card, APPROVE)
     card.set("status", "Archive")
     card.set("archived_from", COLUMN)
     card.set("filed", today.isoformat())
-    card.save()
-    return "filed into %s › %s: %s" % (rel, heading or "(end)", card.title[:60])
+    if not card.save():
+        # the entry is on the page; the next run sees it there and only archives the card
+        return "%s, but the card changed while filing; archiving it next run: %s" % (done, card.title[:60])
+    return "%s: %s" % (done, card.title[:60])
 
 
 def _only_inserted(old_l, new_l, entry):
@@ -300,7 +341,9 @@ def run(vault=VAULT_PATH, conn=None, ai=ask_ai, today=None, dry_run=False):
             continue
         card.set("file_to", value)
         swap_label(card, THOUGHT, PROPOSED)
-        card.save()
+        if not card.save():
+            report.append("skip (card changed while the AI was choosing, will retry): %s" % card.title[:60])
+            continue
         report.append("proposed %s: %s" % (value, card.title[:60]))
     return report
 
@@ -314,4 +357,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not job_start("okf_file_thoughts"):
+        sys.exit(0)
     sys.exit(main())

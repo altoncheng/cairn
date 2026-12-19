@@ -20,9 +20,9 @@ the keys asked for, so anything else (tags lists, extra properties) survives.
 import os
 import re
 import shutil
-import tempfile
 import time
 
+import okf_common  # noqa: E402
 from okf_common import VAULT_PATH as VAULT
 TRASH = os.path.join(VAULT, ".trash")       # Obsidian's own trash folder
 
@@ -34,17 +34,8 @@ UNTITLED = re.compile(r"^Untitled(?: \d+)?$")
 def atomic_write(path, text):
     """Temp file in the same directory, then rename. A crash leaves the original
     intact rather than a half-written file."""
-    d = os.path.dirname(path)
-    os.makedirs(d, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp_", suffix=".md")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    okf_common.atomic_write(path, text)
 
 
 def _scalar(raw):
@@ -80,7 +71,9 @@ def quote(value):
 class Card(object):
     def __init__(self, path):
         self.path = path
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.read_text = text           # what save() expects still to be on disk
         self.fm_lines, self.body = [], text
         if text.startswith("---\n"):
             end = text.find("\n---", 3)
@@ -162,7 +155,16 @@ class Card(object):
         return "---\n" + "\n".join(self.fm_lines) + "\n---\n" + self.body
 
     def save(self, path=None):
-        atomic_write(path or self.path, self.render())
+        """Write the card. Saving in place writes only if the file still holds what was
+        read (specs/one-writer.md): returns False, writing nothing, if someone edited
+        it meanwhile. Saving to another path writes unconditionally."""
+        if path and path != self.path:
+            atomic_write(path, self.render())
+            return True
+        if not okf_common.write_if_unchanged(self.path, self.read_text, self.render()):
+            return False
+        self.read_text = self.render()
+        return True
 
 
 def new_card(folder, title, props, body=""):

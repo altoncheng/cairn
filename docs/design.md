@@ -22,7 +22,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 
 **Non-goals.**
 - Not multi-user, not a server, no sync of its own (the vault's own sync is used as is).
-- Not on every device. One computer, the **hub**, runs the scheduled jobs, keeps the index and hosts agent sessions; other devices (phone, a second computer) get the results through the vault's sync: `now.md`, filed thoughts, moved cards, the health line. Agents reach the vault from elsewhere by remote control of a hub session. Running the jobs on two machines at once is unsafe until queue 8 (one writer at a time).
+- Not on every device. One computer, the **hub**, runs the scheduled jobs, keeps the index and hosts agent sessions; other devices (phone, a second computer) get the results through the vault's sync: `now.md`, filed thoughts, moved cards, the health line. Agents reach the vault from elsewhere by remote control of a hub session. Config `jobs_machine` names the hub; on any other machine the scheduled jobs exit at once (queue 8). Agents and hand edits work everywhere and are never locked out.
 - No paid API calls. AI runs on the user's own subscription or not at all.
 - No vector search unless it's set up. Ranked keyword search with stemming is the default and needs nothing extra; vector search is optional (three Python libraries and a local model, `docs/vectors.md`) and, once set up, is blended in automatically (§3.2).
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
@@ -159,7 +159,7 @@ Formats the components share. A change to any of these is a breaking change: upd
 
 ### 4.1 Configuration
 
-`okf.config.json`, found in this order: `$OKF_CONFIG`, `<vault>/AI/okf.config.json` (where `init.py` writes it: the config travels with the vault), the repo root (a fallback for running from a checkout). Merged key by key over `DEFAULTS` in `cairn/okf_common.py`, which is the reference for every key. The vault comes from `$OKF_VAULT_PATH`, the config's `vault` key, or the scripts' location inside a vault. The data folder comes from `$OKF_DATA_DIR`, then `data_dir`, then the OS default (Application Support, `%APPDATA%`, `$XDG_DATA_HOME`). All vault paths in config are vault-relative.
+`okf.config.json`, found in this order: `$OKF_CONFIG`, `<vault>/AI/okf.config.json` (where `init.py` writes it: the config travels with the vault), the repo root (a fallback for running from a checkout). Merged key by key over `DEFAULTS` in `cairn/okf_common.py`, which is the reference for every key. The vault comes from `$OKF_VAULT_PATH`, the config's `vault` key, or the scripts' location inside a vault. The data folder comes from `$OKF_DATA_DIR`, then `data_dir`, then the OS default (Application Support, `%APPDATA%`, `$XDG_DATA_HOME`). All vault paths in config are vault-relative. `jobs_machine` (default `""`, any machine) names the one machine that runs the scheduled jobs; this machine's name is `$OKF_MACHINE`, else the host name without `.local`, compared ignoring case.
 
 ### 4.2 Note frontmatter
 
@@ -238,7 +238,7 @@ The guard's hook reads Claude Code's hook JSON on stdin and exits 2 with a messa
 
 Rules every change must keep. Specs cite them by number; each should have a test.
 
-1. **I1, no silent overwrite.** A script writes a note only if the file still holds what it read; otherwise it skips and retries next run.
+1. **I1, no silent overwrite.** A script writes a note someone may edit (wiki pages, cards, the budget note, the weekly card template) only if the file still holds what it read, and atomically (temporary file, then rename); otherwise it skips, says so, and retries next run. Notes only scripts write (`now.md`, `index.md`, `log.md`, `wiki_health.md`) are written plainly. Each scheduled job holds a per-job OS lock in `<data dir>/locks/`, so two copies of one job never run at once; nothing locks out agents or other jobs (specs/one-writer.md).
 2. **I2, cards are the owner's.** No AI rewrites card text. The filing flow may change only labels, `file_to`, `status`, `archived_from` and `filed`, and only on cards the owner labeled.
 3. **I3, verbatim filing.** Approved text is appended word for word, and removing the inserted lines must give back the original page exactly, or nothing is written.
 4. **I4, data is not instructions.** Only `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/` carry instructions. Note and card text sent to a model is marked as data.
@@ -285,6 +285,9 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | A key or token about to be committed to the vault's git | `secret_scan.py` pre-commit hook | Commit stopped; file and line shown, never the value |
 | Memory out of date | Stale flags | Listed in `now.md`; refreshed when a task touches it |
 | Filing target edited meanwhile | I1, I3 verification | Refused; retried next run |
+| Card edited while the AI was choosing | I1 (`Card.save` checks) | Edit kept; proposal retried next run |
+| A job started while its last run is still going | Per-job lock | `<job>: already running, exiting`, exit 0 |
+| Jobs scheduled on a second machine | `jobs_machine` | `<job>: scheduled jobs run on <hub>; this is <name>, exiting`, exit 0; the health line's time stamp shows the hub's last run |
 | Planted instructions in a note | I4 | Reported to the owner, not followed |
 | Vector store stale or missing | Health line `vectors <age>, N notes behind`; search's `keyword only (<reason>)` line | Changed notes found by keyword only until the next build; over 7 days behind, search is keyword only |
 | Vector model missing or altered | Hash check in `okf_embed.py` | Search keyword only, with the reason; `okf_vectors.py` refuses to build |

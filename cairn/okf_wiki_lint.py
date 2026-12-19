@@ -29,7 +29,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, is_card_dir, cfg, rel, has_data_uris  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, is_card_dir, cfg, rel, has_data_uris, job_start  # noqa: E402
 import okf_memory  # noqa: E402
 
 REPORT = os.path.join(rel(cfg("memory_dir")), "wiki_health.md")
@@ -207,6 +207,7 @@ def main():
     if dry:
         return
     path = os.path.join(VAULT_PATH, REPORT)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         fh.write(render(r))
     os.replace(path + ".tmp", path)
@@ -216,4 +217,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not job_start("okf_wiki_lint"):
+        sys.exit(0)
     main()

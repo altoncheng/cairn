@@ -8,6 +8,8 @@ Where things live:
                   (written by `init.py`), else okf.config.json at the repo root.
                   Every key is optional; DEFAULTS below describe the layout Cairn's
                   templates create.
+  OKF_MACHINE     this machine's name for config "jobs_machine". Default: the host name
+                  without ".local".
   OKF_DATA_DIR    derived indexes, baselines, backups. Default: the config's "data_dir",
                   else a per-user folder outside the vault (see default_data_dir), so cloud
                   sync never copies the regenerable index to every device.
@@ -35,6 +37,7 @@ DEFAULTS = {
     "budget_note": "AI/System/Context Budget.md",  # token budgets per instruction file; "" = off
     "filing_map": "Wiki/Where Things Go.md",  # one home per kind of knowledge; init.py puts the
                                             # starter map here and AGENTS.md names it
+    "jobs_machine": "",                     # the one machine that runs the scheduled jobs; "" = any
     "projects_dir": "~/Code",               # where new_project.py puts software projects
     "work_dir": "~/Projects",               # ...and work projects (animation, plans, writing)
     "projects_notes": "Wiki/1-Projects",    # one pointer note per project: <dir>/<Name>/<Name>.md
@@ -156,6 +159,59 @@ def cfg(*keys):
     return v
 
 
+# ---------------------------------------------------------------- scheduled jobs
+# specs/one-writer.md. Agents and hand edits are never locked out: these only stop a
+# scheduled job from running twice at once, or on a machine that isn't the one named.
+
+_JOB_LOCKS = {}     # job -> open lock file, held until the process ends
+
+
+def machine_name():
+    """This machine's name for "jobs_machine": OKF_MACHINE, else the host name."""
+    import platform
+    name = os.environ.get("OKF_MACHINE") or platform.node()
+    return name[:-6] if name.lower().endswith(".local") else name
+
+
+def machine_matches(wanted, name):
+    """True if `wanted` ("" = any machine) names this machine; case and ".local" ignored."""
+    norm = lambda s: s.strip().lower()[:-6] if s.strip().lower().endswith(".local") else s.strip().lower()
+    return not wanted.strip() or norm(wanted) == norm(name)
+
+
+def _try_lock(fh):
+    """An exclusive, non-blocking OS lock on an open file; the OS frees it when the
+    process ends, even on a crash, so there is never a stale lock to clean up."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def job_start(job, data_dir=None):
+    """Call first in a scheduled job. False (after printing why) means exit now: this
+    isn't the machine named in "jobs_machine", or another copy of the job is running."""
+    wanted, here = CONFIG.get("jobs_machine") or "", machine_name()
+    if not machine_matches(wanted, here):
+        print("%s: scheduled jobs run on %s; this is %s, exiting" % (job, wanted, here), flush=True)
+        return False
+    folder = os.path.join(data_dir or DATA_DIR, "locks")
+    os.makedirs(folder, exist_ok=True)
+    fh = open(os.path.join(folder, job + ".lock"), "a+")
+    if not _try_lock(fh):
+        fh.close()
+        print("%s: already running, exiting" % job, flush=True)
+        return False
+    _JOB_LOCKS[job] = fh
+    return True
+
+
 def utc_stamp(seconds=False):
     """Now in UTC as 'YYYY-MM-DDTHH:MM:SS[.ffffff]Z', the index's timestamp format.
 
@@ -271,9 +327,24 @@ def write_if_unchanged(path, expected, new_content):
                 return False
     except FileNotFoundError:
         return False
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(new_content)
+    atomic_write(path, new_content)
     return True
+
+
+def atomic_write(path, text):
+    """Write via a temp file in the same folder, then rename: a failed write leaves
+    the original whole and no temp file behind."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".tmp_",
+                               suffix=os.path.splitext(path)[1])
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 # ---------------------------------------------------------------- AI

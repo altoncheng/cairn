@@ -44,7 +44,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from okf_common import VAULT_PATH, DATA_DIR, cfg  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, cfg, job_start  # noqa: E402
 
 CONFIG_DIRS = tuple(cfg("sync", "config_dirs"))
 NUMBERED = re.compile(r"^(.+) (\d+)(\.[A-Za-z0-9]+)$")
@@ -199,4 +199,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not job_start("okf_sync_tidy"):
+        sys.exit(0)
     main()

@@ -22,7 +22,7 @@ import tempfile
 import time
 
 from okf_common import DATA_DIR, utc_stamp
-from okf_common import cfg  # noqa: E402
+from okf_common import cfg, job_start  # noqa: E402
 
 import re
 
@@ -271,4 +271,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if not job_start("okf_vectors"):
+        sys.exit(0)
     main()
