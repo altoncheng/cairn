@@ -17,7 +17,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--vault", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tasks", required=True)
+    ap.add_argument("--tasks", required=True, action="append", help="task file; repeat to add more")
     ap.add_argument("--memory", required=True, help="the owner's exported built-in agent memory")
     ap.add_argument("--scripts", help="folder holding okf_daemon.py and vault_guard.py, to index the full copies")
     ap.add_argument("--seed-db", help="the owner's okf_brain.db, to keep its descriptions (AI stays off)")

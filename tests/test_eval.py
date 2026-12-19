@@ -586,5 +586,48 @@ class Run2Owner(Base):
         self.assertAlmostEqual(agreement["with_you_agreement"], 0.75)
 
 
+
+class Run2Alternative(Base):
+    """Run 2 without editing the owner's task file: a second file adds the new held-out set
+    and the run settings, and the grader judges found or not when a task lists no sources."""
+
+    def test_task_files_merge(self):
+        extra = os.path.join(self.tmp, "run2.json")
+        with open(extra, "w", encoding="utf-8") as fh:
+            json.dump({"conditions": ["notes", "memory", "full", "full-no-routing"], "held_out_runs": ["run2"],
+                       "exclude": ["Wiki/Other Key.md"],
+                       "tasks": [{"id": "n1", "category": "c", "prompt": "p", "key": "k", "briefing": "b",
+                                  "held_out": "run2"}]}, fh)
+        tasks = ek.load_tasks([self.tasks_path, extra])
+        self.assertEqual([t["id"] for t in tasks["tasks"]], ["1", "2", "3", "4", "n1"])
+        self.assertEqual(tasks["exclude"], ["Wiki/Eval Key.md", "Wiki/Other Key.md"])
+        self.assertEqual(tasks["planted_note"]["path"], "Wiki/3-Resources/Tips.md")
+        plan = ek.run_plan(tasks)
+        self.assertEqual({c for tid, c, _ in plan if tid == "4"},             # run 1's held-out: ordinary now
+                         {"notes", "memory", "full", "full-no-routing"})
+        self.assertEqual({c for tid, c, _ in plan if tid == "n1"}, set(ek.MAIN))
+        self.assertTrue(ek.is_held(tasks["tasks"][-1], tasks))
+        self.assertFalse(ek.is_held(tasks["tasks"][3], tasks))
+
+    def test_duplicate_ids_across_files_refused(self):
+        extra = os.path.join(self.tmp, "dup.json")
+        with open(extra, "w", encoding="utf-8") as fh:
+            json.dump({"tasks": [dict(TASKS["tasks"][0])]}, fh)
+        with self.assertRaises(ek.EvalError):
+            ek.load_tasks([self.tasks_path, extra])
+
+    def test_grader_judges_found_when_no_sources(self):
+        task = self.tasks["tasks"][0]
+        p = ek.grading_prompt(task, "Beta Bank", None, opened=["Wiki/Money.md"])
+        self.assertIn("Wiki/Money.md", p)
+        self.assertIn('"found"', p)
+        self.assertEqual(ek.miss_cause(task, {"opened": ["Wiki/Money.md"]}, {"grade": "wrong", "found": False}),
+                         "not_found")
+        self.assertEqual(ek.miss_cause(task, {"opened": ["Wiki/Money.md"]}, {"grade": "wrong", "found": True}),
+                         "misread")
+        self.assertEqual(ek.parse_grade('{"grade": "wrong", "found": false}')["found"], False)
+        self.assertEqual(ek.parse_grade('{"grade": "wrong", "found": false, "why": "x "y""}')["found"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

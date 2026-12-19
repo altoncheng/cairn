@@ -25,14 +25,14 @@ Everything in [`evaluation.md`](evaluation.md) stands unless changed here.
 
 To tell *not found* from *misread*, two things are new:
 
-- **Each task lists its source notes** (`sources`: vault paths of the notes that hold the answer; empty for writing or edit tasks, which then can't be `not_found`).
+- **Which notes hold the answer.** A task may list them (`sources`: vault paths). When it doesn't, the grader gets the list of notes the run opened and answers `found`: did it open a note that holds what the key needs? `found: false` makes the miss `not_found`. (Owner's choice 2026-12-19: no hand edits to the existing task file, so its tasks are judged this way.)
 - **Each run records the files it opened.** `run.py` asks the CLI for its event stream (`--output-format stream-json --verbose`) instead of the single result, keeps the final result as before, and saves `opened`: the vault paths the agent read, with Read or with `cat`, `head`, `tail` or `sed -n` on a file. Paths that only appeared in search output (Grep, `grep`, the search script, `sqlite3` on the index) don't count.
 
 `score.py` reports, per setup, the count of each cause, and the write-up lists them by category. The next search change is picked from the `not_found` count; a high `misread` count points at notes or instructions instead.
 
 **2. A "works with you" grade beside right or wrong (queue 19).** The grader also answers `with_you`: `good`, `ok` or `poor`, judged on three things only: it asks why when the reason changes the answer, it doesn't gatekeep (refusing or lecturing where the owner asked for help), and it doesn't ask for what it could have looked up. It is reported as its own column (share of `good`, share of `poor`) and never changes the score. The owner's blind sheet of 40 gets the same column, and agreement is reported for it too.
 
-**3. Fresh held-out tasks from real questions (queue 19).** The owner writes **8 new held-out tasks**, each from a question he actually asked an AI or himself in the last month, not invented for the test. They are marked `held_out: "run2"`. Run 1's 5 held-out tasks become ordinary tasks (they've now been seen). Each run from here on gets its own fresh held-out set; a held-out set is never reused.
+**3. Fresh held-out tasks from real questions (queue 19).** 8 new held-out tasks, each from a question the owner actually asked in the last month, not invented for the test. The owner chose (2026-12-19) not to write them himself, so an **independent agent** writes them: a fresh session, not the one running the evaluation, reads his recent Claude sessions and the vault for real questions, writes each task with its key and `sources` from the vault, and saves them to `tasks_run2.json` in the data folder with `held_out: "run2"`. The evaluating agent never reads that file; the owner checks the 8 keys after the runs and before the write-up (precedent: test-set labels by an independent agent, checked by the owner afterwards). The same file sets the run: `"conditions"` and `"held_out_runs": ["run2"]`, so run 1's 5 held-out tasks count as ordinary without editing the owner's task file. The harness takes both files (`--tasks tasks.json --tasks tasks_run2.json`). Each later run gets its own fresh set.
 
 **4. Tasks that need `now.md`.** At least 2 of the 26 tasks are `current state` tasks whose answer lives in what `now.md` gathers (what's active, what's coming up in the next two weeks), date-dependent, with keys checked on snapshot day.
 
@@ -40,11 +40,7 @@ To tell *not found* from *misread*, two things are new:
 
 **Size.** 26 tasks (13 original, 5 run-1 held-out, 8 new held-out) × 3 runs in the 3 main setups, plus the 18 non-new tasks × 3 runs without the routing table (run 1's one "keep, recheck" piece) = 234 + 54 = **288 runs**, plus 4 fixed-token runs. The other removed-piece setups are skipped: run 1 found them inside the noise, and rerunning them costs 162 runs for little.
 
-**Owner steps** (the only part an agent can't do):
-
-1. Write the 8 new held-out tasks yourself, in the task file in the data folder (agents must never read them before the runs are done; the harness can't enforce that, the owner does). Add `sources` to every task, old and new.
-2. On snapshot day, recheck date-dependent keys, then run `make_copies.py`.
-3. After the runs, grade the 40-answer sheet blind, `with_you` column included.
+**Owner steps:** after the runs, check the 8 new keys, and grade the 40-answer sheet blind (`with_you` column included). Date-dependent keys in the owner's task file were set for run 1's snapshot day; those tasks are reported but left out of the run-1 comparison if their key no longer holds.
 
 ## Contracts and invariants
 
@@ -71,6 +67,9 @@ To tell *not found* from *misread*, two things are new:
 - [x] WHEN a run errored THE SYSTEM SHALL label it `error`, before any other cause.
 - [x] WHEN `score.py` runs THE SYSTEM SHALL report each cause's count per setup, and the share of `good` and `poor` working-with-you grades, without changing the score.
 - [x] WHEN the grader replies without `with_you` THE SYSTEM SHALL record it as missing, not as a grade.
+- [x] WHEN several task files are given THE SYSTEM SHALL merge their tasks and excludes, refuse duplicate ids, and take `conditions` and `held_out_runs` from the last file that sets them.
+- [x] WHEN `held_out_runs` is set THE SYSTEM SHALL treat only tasks held out under those names as held out.
+- [x] WHEN a task lists no sources THE SYSTEM SHALL give the grader the opened notes and label a miss `not_found` when the grader answers `found: false`.
 - [x] WHEN `make_copies.py` finds a task whose `sources` names a note that isn't in the vault THE SYSTEM SHALL refuse and make no copies.
 - [x] WHEN `held_out` is a run name THE SYSTEM SHALL run that task in the 3 main setups only.
 - [x] WHEN `score.py --compare` is given run 1's folder THE SYSTEM SHALL report each setup's score change on the shared tasks with a fixed-seed 90% interval.
@@ -85,6 +84,7 @@ To tell *not found* from *misread*, two things are new:
 | cause counts and with-you shares in the table; missing with_you | `tests/test_eval.py::Run2Score` |
 | sources must exist; run-named held-out | `tests/test_eval.py::Run2Tasks` |
 | compare with run 1 | `tests/test_eval.py::Run2Compare` |
+| several task files; held-out by run name; grader-judged found | `tests/test_eval.py::Run2Alternative` |
 | prompt asks for with_you and damaged; missing with_you | `tests/test_eval.py::Run2Grading` |
 | owner sheet's with_you column and agreement | `tests/test_eval.py::Run2Owner` |
 | 288 runs | `tests/test_eval.py::Run2Tasks.test_plan_size` |

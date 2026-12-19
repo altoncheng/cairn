@@ -17,7 +17,7 @@ import evalkit as ek
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tasks", required=True)
+    ap.add_argument("--tasks", required=True, action="append", help="task file; repeat to add more")
     ap.add_argument("--max-runs", type=int)
     ap.add_argument("--fixed", action="store_true")
     ap.add_argument("--model", default="sonnet")

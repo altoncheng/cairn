@@ -17,7 +17,7 @@ import evalkit as ek
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tasks")
+    ap.add_argument("--tasks", action="append", help="task file; repeat to add more")
     ap.add_argument("--model", default="opus")
     ap.add_argument("--owner-sheet", action="store_true")
     ap.add_argument("--n", type=int, default=40)

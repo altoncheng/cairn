@@ -18,7 +18,7 @@ import evalkit as ek
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tasks", required=True)
+    ap.add_argument("--tasks", required=True, action="append", help="task file; repeat to add more")
     ap.add_argument("--compare")
     a = ap.parse_args()
     try:
@@ -27,7 +27,7 @@ def main():
         sys.exit("score: %s" % exc)
     owner = ek.read_json(os.path.join(a.out, "owner_grades.json"))
     agreement = ek.owner_agreement(a.out, owner) if owner else None
-    held = {t["id"] for t in tasks["tasks"] if t.get("held_out")}
+    held = {t["id"] for t in tasks["tasks"] if ek.is_held(t, tasks)}
     base = {t["id"] for t in tasks["tasks"]} - held
     parts = []
     for title, only in (("All tasks", None), ("Seen before", base), ("Held out", held)):
