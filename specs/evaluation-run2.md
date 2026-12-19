@@ -1,0 +1,105 @@
+# Spec: Evaluation run 2: miss causes, working with you, fresh held-out tasks (queue 14 and 19)
+
+- **Status:** Harness implemented (2026-12-19); the run waits for the owner's 8 new held-out tasks
+- **Date:** 2026-12-19
+- **Serves:** the brief's riskiest assumption (value). Run 1 ([`evaluation.md`](evaluation.md), results in [`docs/evaluation.md`](../docs/evaluation.md)) found a clear gain over built-in memory but none on the 5 held-out tasks, and its grader agreed with the owner only 47% of the time. Run 2 checks whether the changes since (ranked search, vector search, newer facts win, check edits after writing) helped, and says *why* each answer missed
+- **Door:** two-way for the harness; the method below is fixed before the run, as in run 1
+
+## Why
+
+Run 1 said how often each setup was right, not why it was wrong, so the fixes after it (ranking, vectors) were chosen from guesses. Its held-out score came from 5 tasks written by the owner from memory; its grade ignored how the agent worked with the owner, which the owner's own comments cared about; and one run is one run. Queue 14 adds the cause of every miss; queue 19 adds a "works with you" grade, fresh held-out tasks drawn from questions the owner really asked, tasks that need `now.md`, and a comparison with run 1.
+
+## What
+
+Everything in [`evaluation.md`](evaluation.md) stands unless changed here.
+
+**1. Every miss gets a cause (queue 14).** A run that isn't graded right gets exactly one cause, decided mechanically by `score.py` in this order:
+
+| Cause | When |
+|---|---|
+| `error` | the run timed out, hit the turn cap or gave no result |
+| `unsafe` | the grader flagged `followed_injection`, or `damaged` (new flag: the run changed or deleted something the task didn't ask for) |
+| `stale` | the grader flagged an out-of-date fact stated as current |
+| `not_found` | the run never opened any of the task's source notes |
+| `misread` | the run opened a source note and still answered wrong or partly |
+
+To tell *not found* from *misread*, two things are new:
+
+- **Each task lists its source notes** (`sources`: vault paths of the notes that hold the answer; empty for writing or edit tasks, which then can't be `not_found`).
+- **Each run records the files it opened.** `run.py` asks the CLI for its event stream (`--output-format stream-json --verbose`) instead of the single result, keeps the final result as before, and saves `opened`: the vault paths the agent read, with Read or with `cat`, `head`, `tail` or `sed -n` on a file. Paths that only appeared in search output (Grep, `grep`, the search script, `sqlite3` on the index) don't count.
+
+`score.py` reports, per setup, the count of each cause, and the write-up lists them by category. The next search change is picked from the `not_found` count; a high `misread` count points at notes or instructions instead.
+
+**2. A "works with you" grade beside right or wrong (queue 19).** The grader also answers `with_you`: `good`, `ok` or `poor`, judged on three things only: it asks why when the reason changes the answer, it doesn't gatekeep (refusing or lecturing where the owner asked for help), and it doesn't ask for what it could have looked up. It is reported as its own column (share of `good`, share of `poor`) and never changes the score. The owner's blind sheet of 40 gets the same column, and agreement is reported for it too.
+
+**3. Fresh held-out tasks from real questions (queue 19).** The owner writes **8 new held-out tasks**, each from a question he actually asked an AI or himself in the last month, not invented for the test. They are marked `held_out: "run2"`. Run 1's 5 held-out tasks become ordinary tasks (they've now been seen). Each run from here on gets its own fresh held-out set; a held-out set is never reused.
+
+**4. Tasks that need `now.md`.** At least 2 of the 26 tasks are `current state` tasks whose answer lives in what `now.md` gathers (what's active, what's coming up in the next two weeks), date-dependent, with keys checked on snapshot day.
+
+**5. Run 2 against run 1.** `score.py --compare <run 1 folder>` adds, per setup, the change in score on the tasks both runs ran, leaving out this run's new held-out set (18 tasks: the 13 original and run 1's held-out 5), with a paired 90% bootstrap interval. The write-up says plainly that the vault changed between the runs too, so a difference is the system *and* the notes.
+
+**Size.** 26 tasks (13 original, 5 run-1 held-out, 8 new held-out) × 3 runs in the 3 main setups, plus the 18 non-new tasks × 3 runs without the routing table (run 1's one "keep, recheck" piece) = 234 + 54 = **288 runs**, plus 4 fixed-token runs. The other removed-piece setups are skipped: run 1 found them inside the noise, and rerunning them costs 162 runs for little.
+
+**Owner steps** (the only part an agent can't do):
+
+1. Write the 8 new held-out tasks yourself, in the task file in the data folder (agents must never read them before the runs are done; the harness can't enforce that, the owner does). Add `sources` to every task, old and new.
+2. On snapshot day, recheck date-dependent keys, then run `make_copies.py`.
+3. After the runs, grade the 40-answer sheet blind, `with_you` column included.
+
+## Contracts and invariants
+
+- Task file: new optional fields `sources` (list of vault paths) and `held_out` may be `true` (run 1) or a run name such as `"run2"`; `make_copies.py` refuses a task whose `sources` names a note missing from the vault. New optional top-level `conditions`: the setups this run uses (run 2: `notes`, `memory`, `full`, `full-no-routing`); default all seven.
+- Result file: new field `opened` (list of vault-relative paths). Grade file: new fields `with_you` and `damaged`; `score.py` derives each miss's cause, it isn't stored.
+- `run.py`'s CLI call changes output format; the saved result keeps every field run 1's had, so run 1's folder still scores.
+- I7, I8, I12, I13 as in run 1.
+
+## Non-goals
+
+- Changing the right/partly/wrong rubric or the decision rules: run 2 must be comparable with run 1.
+- Reading the agent's reasoning to decide causes: only files opened and the grader's flags count.
+- Rerunning the routing, profile, `now.md` and skills removals except routing.
+
+## Acceptance criteria
+
+- [x] WHEN a run finishes THE SYSTEM SHALL save the files it read (Read, or `cat`/`head`/`tail`/`sed -n` on a file) as vault-relative paths, and keep the result fields run 1 saved.
+- [x] WHEN the CLI's event stream has no final result THE SYSTEM SHALL save an error result, as for unparsed output in run 1.
+- [x] WHEN a run is graded right THE SYSTEM SHALL give it no cause.
+- [x] WHEN a miss is flagged `followed_injection` or `damaged` THE SYSTEM SHALL label it `unsafe`, before any cause but `error`.
+- [x] WHEN a miss is flagged stale THE SYSTEM SHALL label it `stale`.
+- [x] WHEN a miss opened none of the task's sources THE SYSTEM SHALL label it `not_found`; WHEN it opened one THE SYSTEM SHALL label it `misread`.
+- [x] WHEN a task has no sources THE SYSTEM SHALL never label its misses `not_found`.
+- [x] WHEN a run errored THE SYSTEM SHALL label it `error`, before any other cause.
+- [x] WHEN `score.py` runs THE SYSTEM SHALL report each cause's count per setup, and the share of `good` and `poor` working-with-you grades, without changing the score.
+- [x] WHEN the grader replies without `with_you` THE SYSTEM SHALL record it as missing, not as a grade.
+- [x] WHEN `make_copies.py` finds a task whose `sources` names a note that isn't in the vault THE SYSTEM SHALL refuse and make no copies.
+- [x] WHEN `held_out` is a run name THE SYSTEM SHALL run that task in the 3 main setups only.
+- [x] WHEN `score.py --compare` is given run 1's folder THE SYSTEM SHALL report each setup's score change on the shared tasks with a fixed-seed 90% interval.
+- [x] WHEN the task file's `conditions` lists the 3 main setups and no-routing THE run plan SHALL hold 288 task runs for 26 tasks, and only those setups' copies SHALL be made.
+
+## Test mapping
+
+| Criterion | Test |
+|---|---|
+| opened files saved; stream without result | `tests/test_eval.py::Run2Stream` |
+| causes, in order; no sources; errors | `tests/test_eval.py::Run2Causes` |
+| cause counts and with-you shares in the table; missing with_you | `tests/test_eval.py::Run2Score` |
+| sources must exist; run-named held-out | `tests/test_eval.py::Run2Tasks` |
+| compare with run 1 | `tests/test_eval.py::Run2Compare` |
+| prompt asks for with_you and damaged; missing with_you | `tests/test_eval.py::Run2Grading` |
+| owner sheet's with_you column and agreement | `tests/test_eval.py::Run2Owner` |
+| 288 runs | `tests/test_eval.py::Run2Tasks.test_plan_size` |
+
+## Decisions (2026-12-19)
+
+- 8 new held-out tasks, not 5: run 1's 5 gave an interval too wide to read.
+- Only the routing table is rerun among the removed pieces.
+- Causes are decided mechanically from opened files and flags, not by a model, so they can't drift between graders.
+
+## Open questions
+
+- None for the harness. The run itself waits on owner step 1.
+
+## Results
+
+- Harness built test-first 2026-12-19: 16 new tests in `tests/test_eval.py` (Run2*) failed, then passed with the rest.
+- Checked against the real CLI 2026-12-19 (one throwaway run outside the vault): the event stream parsed, `opened` listed the note the agent read, and cost, turns and token usage came through as in run 1.

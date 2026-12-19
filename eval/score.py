@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Turn grades and token counts into tables, a chart and the verdicts (specs/evaluation.md).
 
-Usage: score.py --out <eval folder> --tasks <tasks.json>
+Usage: score.py --out <eval folder> --tasks <tasks.json> [--compare <earlier eval folder>]
+
+--compare adds each setup's score change against an earlier run on the tasks both ran,
+leaving out this run's held-out set (specs/evaluation-run2.md).
 
 Writes score.md and chart.svg in the eval folder. Uses owner_grades.json if it exists.
 """
@@ -16,6 +19,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
     ap.add_argument("--tasks", required=True)
+    ap.add_argument("--compare")
     a = ap.parse_args()
     try:
         tasks = ek.load_tasks(a.tasks)
@@ -26,10 +30,16 @@ def main():
     held = {t["id"] for t in tasks["tasks"] if t.get("held_out")}
     base = {t["id"] for t in tasks["tasks"]} - held
     parts = []
-    for title, only in (("All tasks", None), ("First 13 (seen before)", base), ("Held out", held)):
+    for title, only in (("All tasks", None), ("Seen before", base), ("Held out", held)):
         if only is not None and not only:
             continue
         parts += ["## %s" % title, "", ek.render_markdown(ek.score(a.out, tasks, owner, only=only), {})]
+    if a.compare:
+        parts += ["## Against %s (tasks both runs ran, this run's held-out set left out)" % os.path.basename(a.compare.rstrip("/")), "",
+                  "| Condition | Tasks | Score change | 90% interval |", "|---|---|---|---|"]
+        for cond, c in ek.compare_runs(a.out, a.compare, tasks, only=base).items():
+            parts.append("| %s | %d | %+.2f | %+.2f to %+.2f |" % (cond, c["tasks"], c["change"], *c["interval"]))
+        parts += ["", "The notes changed between the runs too: a difference is the system and the vault.", ""]
     tables = ek.score(a.out, tasks, owner)
     v = ek.verdicts(tables, a.out, tasks, owner)
     parts.append(ek.render_markdown({}, v, agreement))

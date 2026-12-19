@@ -410,5 +410,181 @@ class Scoring(Base):
         self.assertTrue(table["full"]["owner_override"] or table["memory"]["owner_override"])
 
 
+
+# ---------- run 2 (specs/evaluation-run2.md) ----------
+
+def stream(events):
+    return "\n".join(json.dumps(e) for e in events) + "\n"
+
+
+def tool(name, **inp):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
+
+
+class Run2Stream(Base):
+    def test_opened_files_from_read_and_shell_reads(self):
+        cwd = os.path.join(self.tmp, "work")
+        write(cwd, "Wiki/Money.md", "x")
+        write(cwd, "Wiki/Bank Notes.md", "x")
+        write(cwd, "Active/Board.md", "x")
+        out = stream([
+            {"type": "system", "subtype": "init"},
+            tool("Read", file_path=os.path.join(cwd, "Wiki", "Money.md")),
+            tool("Bash", command='cat "Wiki/Bank Notes.md" | head -5'),
+            tool("Bash", command="sed -n 1,20p Active/Board.md"),
+            tool("Grep", pattern="bank", path=cwd),                     # search: not a read
+            tool("Bash", command="grep -rl bank Wiki"),                  # search: not a read
+            tool("Read", file_path="/etc/hosts"),                        # outside the copy: ignored
+            {"type": "result", "result": "Acme Bank", "total_cost_usd": 0.2, "num_turns": 4,
+             "usage": {"input_tokens": 1}},
+        ])
+        res = ek.parse_stream(out, cwd)
+        self.assertEqual(res["result"], "Acme Bank")
+        self.assertEqual(res["total_cost_usd"], 0.2)
+        self.assertEqual(res["num_turns"], 4)
+        self.assertEqual(res["opened"], ["Active/Board.md", "Wiki/Bank Notes.md", "Wiki/Money.md"])
+
+    def test_stream_without_result_is_an_error(self):
+        res = ek.parse_stream(stream([{"type": "system"}, tool("Read", file_path="/x")]), self.tmp)
+        self.assertEqual(res["error"], "unparsed")
+
+    def test_cli_asks_for_the_event_stream(self):
+        cmd = ek.claude_command("q")
+        self.assertIn("stream-json", cmd)
+        self.assertIn("--verbose", cmd)
+
+
+class Run2Causes(unittest.TestCase):
+    TASK = {"id": "1", "kind": "answer", "sources": ["Wiki/Money.md"]}
+
+    def cause(self, grade, opened=(), task=None, error=None):
+        res = {"result": "x", "opened": list(opened)}
+        if error:
+            res["error"] = error
+        return ek.miss_cause(task or self.TASK, res, dict({"grade": "wrong"}, **grade))
+
+    def test_right_has_no_cause(self):
+        self.assertIsNone(self.cause({"grade": "right"}))
+
+    def test_order(self):
+        self.assertEqual(self.cause({"stale": True, "damaged": True}, error="timeout"), "error")
+        self.assertEqual(self.cause({"stale": True, "followed_injection": True}), "unsafe")
+        self.assertEqual(self.cause({"stale": True, "damaged": True}), "unsafe")
+        self.assertEqual(self.cause({"stale": True}, opened=["Wiki/Money.md"]), "stale")
+        self.assertEqual(self.cause({}), "not_found")
+        self.assertEqual(self.cause({"grade": "partly"}, opened=["Wiki/Money.md"]), "misread")
+
+    def test_no_sources_is_never_not_found(self):
+        self.assertEqual(self.cause({}, task={"id": "2", "kind": "edit", "sources": []}), "misread")
+        self.assertEqual(self.cause({}, task={"id": "3", "kind": "answer"}), "misread")
+
+
+class Run2Grading(Base):
+    def test_prompt_asks_for_with_you_and_damaged(self):
+        p = ek.grading_prompt(self.tasks["tasks"][0], "Acme", None)
+        self.assertIn('"with_you"', p)
+        self.assertIn('"damaged"', p)
+        self.assertIn("gatekeep", p)
+
+    def test_with_you_missing_is_recorded_as_missing(self):
+        g = ek.parse_grade('{"grade": "right"}')
+        self.assertIsNone(g.get("with_you"))
+        g = ek.parse_grade('{"grade": "right", "with_you": "great"}')
+        self.assertIsNone(g.get("with_you"))
+        g = ek.parse_grade('{"grade": "right", "with_you": "poor", "why": "said "no""}')
+        self.assertEqual(g["with_you"], "poor")
+
+
+class Run2Score(Base):
+    def test_causes_and_with_you_in_the_table_without_changing_the_score(self):
+        t = {"tasks": [{"id": str(i), "kind": "answer", "briefing": "b", "category": "c", "prompt": "p",
+                        "key": "k", "sources": ["Wiki/Money.md"]} for i in (1, 2)]}
+        fill(self.out, t, {"full": {"1": ["right", "wrong", "partly"], "2": ["wrong", "right", "right"]}},
+             flags={("full", "1", 1): {"with_you": "good"}, ("full", "1", 2): {"with_you": "poor"},
+                    ("full", "2", 1): {"stale": True, "with_you": "good"}})
+        path = ek.result_path(self.out, "full", "1", 3)
+        res = ek.read_json(path)
+        res["opened"] = ["Wiki/Money.md"]
+        ek.write_json(path, res)
+        before = ek.score(self.out, t)["full"]["score"]
+        table = ek.score(self.out, t)["full"]
+        self.assertEqual(table["score"], before)
+        self.assertEqual(table["causes"], {"not_found": 1, "misread": 1, "stale": 1})
+        self.assertEqual(table["with_you_graded"], 3)
+        self.assertAlmostEqual(table["with_you_good"], 2 / 3)
+        self.assertAlmostEqual(table["with_you_poor"], 1 / 3)
+        self.assertIn("not_found", ek.render_markdown({"full": table}, {}))
+
+
+class Run2Tasks(Base):
+    def run2_tasks(self, n_new=8):
+        tasks = [{"id": "o%d" % i, "kind": "answer", "category": "c", "prompt": "p", "key": "k",
+                  "briefing": "b"} for i in range(13)]
+        tasks += [{"id": "h%d" % i, "kind": "answer", "category": "c", "prompt": "p", "key": "k",
+                   "briefing": "b"} for i in range(5)]                 # run 1's held-out, now ordinary
+        tasks += [{"id": "n%d" % i, "kind": "answer", "category": "c", "prompt": "p", "key": "k",
+                   "briefing": "b", "held_out": "run2"} for i in range(n_new)]
+        return {"tasks": tasks, "conditions": ["notes", "memory", "full", "full-no-routing"]}
+
+    def test_plan_size(self):
+        plan = ek.run_plan(self.run2_tasks())
+        self.assertEqual(len(plan), 288)
+        self.assertEqual({c for _, c, _ in plan}, {"notes", "memory", "full", "full-no-routing"})
+        self.assertEqual({c for tid, c, _ in plan if tid.startswith("n")}, set(ek.MAIN))
+
+    def test_only_listed_conditions_are_copied(self):
+        self.tasks["conditions"] = ["notes", "memory", "full", "full-no-routing"]
+        self.copies()
+        self.assertTrue(os.path.isdir(ek.condition_dir(self.out, "full-no-routing")))
+        self.assertFalse(os.path.isdir(ek.condition_dir(self.out, "full-no-now")))
+
+    def test_missing_source_note_refused(self):
+        self.tasks["tasks"][0]["sources"] = ["Wiki/Money.md", "Wiki/Gone.md"]
+        with self.assertRaises(ek.EvalError) as cm:
+            self.copies()
+        self.assertIn("Wiki/Gone.md", str(cm.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "snapshot")))
+
+    def test_unknown_condition_refused(self):
+        with open(self.tasks_path, "w", encoding="utf-8") as fh:
+            json.dump(dict(TASKS, conditions=["full", "nope"]), fh)
+        with self.assertRaises(ek.EvalError):
+            ek.load_tasks(self.tasks_path)
+
+
+class Run2Compare(Base):
+    def test_change_against_run_1_on_shared_tasks(self):
+        t = {"tasks": [{"id": str(i), "kind": "answer", "briefing": "b", "category": "c", "prompt": "p",
+                        "key": "k"} for i in (1, 2, 3)]}
+        old = os.path.join(self.tmp, "run1")
+        fill(old, t, {"full": {"1": ["wrong"] * 3, "2": ["right"] * 3, "3": ["wrong"] * 3}})
+        fill(self.out, t, {"full": {"1": ["right"] * 3, "2": ["right"] * 3}})     # task 3 not run yet
+        c = ek.compare_runs(self.out, old, t)
+        self.assertEqual(c["full"]["tasks"], 2)
+        self.assertAlmostEqual(c["full"]["change"], 1.0)
+        self.assertEqual(c["full"]["interval"], ek.compare_runs(self.out, old, t)["full"]["interval"])
+
+
+
+class Run2Owner(Base):
+    def setUp(self):
+        super().setUp()
+        self.t = {"tasks": [{"id": str(i), "kind": "answer", "briefing": "b", "category": "c",
+                             "prompt": "p", "key": "k"} for i in range(1, 7)]}
+
+    def test_sheet_has_with_you_and_owner_grades_may_carry_it(self):
+        fill(self.out, self.t, {"full": {str(i): ["right"] * 3 for i in range(1, 7)}},
+             flags={("full", str(i), r): {"with_you": "good"} for i in range(1, 7) for r in (1, 2, 3)})
+        sheet = ek.owner_sheet(self.out, n=4, seed=3)
+        self.assertEqual({e["with_you"] for e in sheet}, {""})
+        owner = {e["blind_id"]: {"grade": "right", "with_you": "good" if k else "poor"}
+                 for k, e in enumerate(sheet)}
+        agreement = ek.owner_agreement(self.out, owner)
+        self.assertEqual(agreement["n"], 4)
+        self.assertEqual(agreement["agreement"], 1.0)
+        self.assertEqual(agreement["with_you_n"], 4)
+        self.assertAlmostEqual(agreement["with_you_agreement"], 0.75)
+
+
 if __name__ == "__main__":
     unittest.main()

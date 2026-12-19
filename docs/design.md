@@ -228,9 +228,9 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `check_links.py [root]` | | nothing (exit 1 on a broken relative Markdown link) |
 | `new_project.py <Name> [desc]` | `--kind software\|work`; `--update <repo>`; `--adopt <repo> <Name> [desc]` | new project folder, `.cairn/`, pointer note; update and adopt commit on a new branch |
 | `eval/make_copies.py` | `--vault`, `--out`, `--tasks`, `--memory`, `--scripts`, `--no-index` | snapshot and condition copies in the eval folder (outside the vault) |
-| `eval/run.py` | `--out`, `--tasks`, `--max-runs`, `--fixed`, `--model` | one result file per run |
+| `eval/run.py` | `--out`, `--tasks`, `--max-runs`, `--fixed`, `--model` | one result file per run, with the files the agent read (`opened`) |
 | `eval/grade.py` | `--out`, `--tasks`, `--model`, `--owner-sheet`, `--n` | one grade file per run; the owner's blind sheet |
-| `eval/score.py` | `--out`, `--tasks` | `score.md`, `chart.svg` |
+| `eval/score.py` | `--out`, `--tasks`, `--compare <earlier run>` | `score.md` (with miss causes and the working-with-you grade), `chart.svg` |
 
 The guard's hook reads Claude Code's hook JSON on stdin and exits 2 with a message when it finds damage; otherwise 0.
 
