@@ -31,7 +31,7 @@ def main():
                             guard_hook=a.guard_hook)
     except ek.EvalError as exc:
         sys.exit("make_copies: %s" % exc)
-    print("snapshot %s: %d conditions in %s" % (m["snapshot_date"], len(ek.CONDITIONS), a.out))
+    print("snapshot %s: %d conditions in %s" % (m["snapshot_date"], len(tasks.get("conditions") or ek.CONDITIONS), a.out))
     for cond, lines in m["removed_lines"].items():
         print("  %s: removed %d AGENTS.md line(s), kept %d long line(s) that mention it"
               % (cond, len(lines), len(m["kept_mentions"].get(cond, []))))
