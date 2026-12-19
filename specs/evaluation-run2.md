@@ -97,11 +97,13 @@ To tell *not found* from *misread*, two things are new:
 
 ## Open questions
 
-- **Live index read from the copies (found 2026-12-19, affects runs 1 and 2).** In the setups with `AGENTS.md`, the agent runs `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db"` because the instructions name that path, so it searches the live index, not the copy's seeded one, and can see notes newer than the snapshot. Fix for run 3: point the copy's instructions at `$OKF_DATA_DIR`, and keep each run's tool calls so outside reads can be counted. Not fixed for run 2; read the "full" vs "notes" gap with this in mind.
+- **Live index read from the copies (found 2026-12-19, affects runs 1 and 2).** In the setups with `AGENTS.md`, the agent runs `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db"` because the instructions name that path, so it searches the live index, not the copy's seeded one, and can see notes newer than the snapshot. Fix for run 3: point the copy's instructions at `$OKF_DATA_DIR`, and keep each run's tool calls so outside reads can be counted. Not fixed for run 2; read the "full" vs "notes" gap with this in mind. The live index also still holds notes the copies exclude, such as the owner's evaluation-task note; no run opened that note's file, but a search could show its description.
 - **`opened` under-counts.** Grep, `grep`, `ls` and `sqlite3` output aren't counted, so `not_found` is an upper bound.
 
 ## Results
 
 - Harness built test-first 2026-12-19: 16 new tests in `tests/test_eval.py` (Run2*) failed, then passed with the rest.
 - Run 2 ran 2026-12-19: 288 runs, none errored. First grading showed the opened list in the grade prompt; it lowered grades (see above), so run 2 was regraded with the separate `found` call. The first grades are kept in `grades_with_opened/`.
+- **Provisional scores (2026-12-19, before the owner checks the 8 new keys).** All 26 tasks: full 15.2, notes 15.5, memory 10.7. Full vs memory: +4.5 (90% interval 2.0 to 7.0), a clear gain again. Full vs notes: none (-0.3). New held-out 8: full 5.3, notes 5.0, memory 3.8; full vs memory +1.5 (-0.2 to 3.2), just short of clear. Without the routing table: 8.7 vs full 9.8 on the same 13 tasks, so keep it. Misses are mostly `not_found` (full 32, notes 32, memory 55) with few `misread` (5 to 6), so search, not reading, is where answers are lost; `not_found` is an upper bound (see open questions).
+- **Against run 1** (same 18 tasks): every setup is lower (full -2.7, notes -1.3, memory -1.8). The grader is not the cause (24 run-1 answers regraded today: 23 unchanged). Two date-dependent tasks (3, 10) account for about half; their keys were true on 2026-12-12 and the vault moved since. The rest is not explained yet.
 - Checked against the real CLI 2026-12-19 (one throwaway run outside the vault): the event stream parsed, `opened` listed the note the agent read, and cost, turns and token usage came through as in run 1.
