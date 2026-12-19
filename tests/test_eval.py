@@ -609,6 +609,24 @@ class Run2Alternative(Base):
         self.assertTrue(ek.is_held(tasks["tasks"][-1], tasks))
         self.assertFalse(ek.is_held(tasks["tasks"][3], tasks))
 
+    def test_found_asked_separately_and_only_for_misses(self):
+        out = os.path.join(self.tmp, "out")
+        task = dict(self.tasks["tasks"][0]); task.pop("sources", None)
+        tasks = {"tasks": [task]}
+        for r, answer in ((1, "right one"), (2, "wrong one")):
+            ek.write_json(ek.result_path(out, "notes", task["id"], r), {"result": answer, "opened": ["Wiki/Money.md"]})
+        prompts = []
+        def grader(prompt):
+            prompts.append(prompt)
+            if "Did it open" in prompt:
+                return '{"found": false}'
+            return '{"grade": "%s"}' % ("right" if "right one" in prompt else "wrong")
+        ek.grade_all(out, tasks, grader)
+        self.assertEqual(sum("Did it open" in p for p in prompts), 1)
+        self.assertTrue(all("Wiki/Money.md" not in p for p in prompts if "Did it open" not in p))
+        self.assertIs(ek.read_json(ek.grade_path(out, "notes", task["id"], 2))["found"], False)
+        self.assertNotIn("found", ek.read_json(ek.grade_path(out, "notes", task["id"], 1)))
+
     def test_duplicate_ids_across_files_refused(self):
         extra = os.path.join(self.tmp, "dup.json")
         with open(extra, "w", encoding="utf-8") as fh:
@@ -618,9 +636,12 @@ class Run2Alternative(Base):
 
     def test_grader_judges_found_when_no_sources(self):
         task = self.tasks["tasks"][0]
-        p = ek.grading_prompt(task, "Beta Bank", None, opened=["Wiki/Money.md"])
-        self.assertIn("Wiki/Money.md", p)
-        self.assertIn('"found"', p)
+        p = ek.grading_prompt(task, "Beta Bank", None)
+        self.assertNotIn('"found"', p)          # the grade never sees the opened list
+        f = ek.found_prompt(task, ["Wiki/Money.md"])
+        self.assertIn("Wiki/Money.md", f)
+        self.assertEqual(ek.parse_found('{"found": false}'), False)
+        self.assertIsNone(ek.parse_found("no idea"))
         self.assertEqual(ek.miss_cause(task, {"opened": ["Wiki/Money.md"]}, {"grade": "wrong", "found": False}),
                          "not_found")
         self.assertEqual(ek.miss_cause(task, {"opened": ["Wiki/Money.md"]}, {"grade": "wrong", "found": True}),

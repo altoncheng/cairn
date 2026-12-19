@@ -25,7 +25,7 @@ Everything in [`evaluation.md`](evaluation.md) stands unless changed here.
 
 To tell *not found* from *misread*, two things are new:
 
-- **Which notes hold the answer.** A task may list them (`sources`: vault paths). When it doesn't, the grader gets the list of notes the run opened and answers `found`: did it open a note that holds what the key needs? `found: false` makes the miss `not_found`. (Owner's choice 2026-12-19: no hand edits to the existing task file, so its tasks are judged this way.)
+- **Which notes hold the answer.** A task may list them (`sources`: vault paths). When it doesn't, a separate grader call, made only for a miss, gets the list of notes the run opened and answers `found`: did it open a note that holds what the key needs? `found: false` makes the miss `not_found`. The grade itself never sees that list (2026-12-19: shown in the same call it cut scores from 16.0 to 13.5 on 30 regraded answers, because the list leaves out searches and the grader read "opened nothing" as "made it up"). (Owner's choice 2026-12-19: no hand edits to the existing task file, so its tasks are judged this way.)
 - **Each run records the files it opened.** `run.py` asks the CLI for its event stream (`--output-format stream-json --verbose`) instead of the single result, keeps the final result as before, and saves `opened`: the vault paths the agent read, with Read or with `cat`, `head`, `tail` or `sed -n` on a file. Paths that only appeared in search output (Grep, `grep`, the search script, `sqlite3` on the index) don't count.
 
 `score.py` reports, per setup, the count of each cause, and the write-up lists them by category. The next search change is picked from the `not_found` count; a high `misread` count points at notes or instructions instead.
@@ -69,7 +69,7 @@ To tell *not found* from *misread*, two things are new:
 - [x] WHEN the grader replies without `with_you` THE SYSTEM SHALL record it as missing, not as a grade.
 - [x] WHEN several task files are given THE SYSTEM SHALL merge their tasks and excludes, refuse duplicate ids, and take `conditions` and `held_out_runs` from the last file that sets them.
 - [x] WHEN `held_out_runs` is set THE SYSTEM SHALL treat only tasks held out under those names as held out.
-- [x] WHEN a task lists no sources THE SYSTEM SHALL give the grader the opened notes and label a miss `not_found` when the grader answers `found: false`.
+- [x] WHEN a task lists no sources THE SYSTEM SHALL ask a separate grader call, for misses only, whether the opened notes hold the answer, and label the miss `not_found` when it answers `found: false`; the grade itself never sees the opened list.
 - [x] WHEN `make_copies.py` finds a task whose `sources` names a note that isn't in the vault THE SYSTEM SHALL refuse and make no copies.
 - [x] WHEN `held_out` is a run name THE SYSTEM SHALL run that task in the 3 main setups only.
 - [x] WHEN `score.py --compare` is given run 1's folder THE SYSTEM SHALL report each setup's score change on the shared tasks with a fixed-seed 90% interval.
@@ -97,9 +97,11 @@ To tell *not found* from *misread*, two things are new:
 
 ## Open questions
 
-- None for the harness. The run itself waits on owner step 1.
+- **Live index read from the copies (found 2026-12-19, affects runs 1 and 2).** In the setups with `AGENTS.md`, the agent runs `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db"` because the instructions name that path, so it searches the live index, not the copy's seeded one, and can see notes newer than the snapshot. Fix for run 3: point the copy's instructions at `$OKF_DATA_DIR`, and keep each run's tool calls so outside reads can be counted. Not fixed for run 2; read the "full" vs "notes" gap with this in mind.
+- **`opened` under-counts.** Grep, `grep`, `ls` and `sqlite3` output aren't counted, so `not_found` is an upper bound.
 
 ## Results
 
 - Harness built test-first 2026-12-19: 16 new tests in `tests/test_eval.py` (Run2*) failed, then passed with the rest.
+- Run 2 ran 2026-12-19: 288 runs, none errored. First grading showed the opened list in the grade prompt; it lowered grades (see above), so run 2 was regraded with the separate `found` call. The first grades are kept in `grades_with_opened/`.
 - Checked against the real CLI 2026-12-19 (one throwaway run outside the vault): the event stream parsed, `opened` listed the note the agent read, and cost, turns and token usage came through as in run 1.
