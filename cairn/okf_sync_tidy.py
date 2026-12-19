@@ -12,7 +12,12 @@ Run by cron every hour; `--dry-run` reports and moves nothing.
    `.obsidian-windows/`: Settings → Files and links → Override config folder), that
    setting lives on the device and can reset; then two devices fight over `.obsidian/`
    and conflict copies pile up (over 100 in a day, with boards broken). WARN_PER_DAY or
-   more in 24 hours raises a warning.
+   more in 24 hours raises a warning that names the files the copies came from.
+
+   Routine copies don't count toward it: the window layout (LAYOUT_FILES) in a
+   one-device folder, i.e. any config folder but the shared `.obsidian/`. Only that
+   device writes there, so the copies are iCloud tripping over Obsidian's quick layout
+   saves, not two devices fighting. They are still moved aside, and counted apart.
 
    A second sign: a plugin only one device should run (e.g. obsidian-git, which can hang
    iOS on load) shows up in the shared plugin list. Any NOT_ON_PHONE plugin in `.obsidian/community-plugins.json`
@@ -49,6 +54,8 @@ from okf_common import VAULT_PATH, DATA_DIR, cfg, job_start  # noqa: E402
 CONFIG_DIRS = tuple(cfg("sync", "config_dirs"))
 NUMBERED = re.compile(r"^(.+) (\d+)(\.[A-Za-z0-9]+)$")
 WARN_PER_DAY = 30
+SHARED_DIR = ".obsidian"                              # the folder every device uses by default
+LAYOUT_FILES = {"workspace.json", "workspace-mobile.json"}   # window layout, saved on every pane change
 STATUS_FILE = "sync_status.json"
 NOT_ON_PHONE = tuple(cfg("sync", "not_on_phone"))   # e.g. obsidian-git: hangs iOS, which shares .obsidian/
 SKIP_DIRS = {".git", ".trash", ".Trash", "node_modules", "__pycache__", "venv"} | set(CONFIG_DIRS)
@@ -133,31 +140,71 @@ def load_status(data_dir):
         return {}
 
 
+def source_of(path, vault):
+    """The file a conflict copy came from, vault-relative: `.obsidian/workspace 7.json`
+    -> `.obsidian/workspace.json`."""
+    return os.path.relpath(twin_of(path) or path, vault).replace(os.sep, "/")
+
+
+def is_routine(source):
+    folder, name = source.split("/")[0], source.rsplit("/", 1)[-1]
+    return folder != SHARED_DIR and name in LAYOUT_FILES
+
+
+def conflict_warning(by_source):
+    """One warning naming where the copies came from, with advice that fits the folder."""
+    total = sum(by_source.values())
+    top = sorted(by_source.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+    named = ", ".join(("`%s` (%d)" % (s, n)) if s else "earlier copies (%d)" % n for s, n in top)
+    folder = top[0][0].split("/")[0]                  # advice fits where most copies came from
+    if folder == SHARED_DIR:
+        advice = ("a device may be writing to %s/ instead of its own folder: on Windows check "
+                  "Settings > Files and links > Override config folder (.obsidian-windows) and restart"
+                  % SHARED_DIR)
+    elif folder:
+        advice = ("only one device should write %s/: check whether more than one device uses it"
+                  % folder)
+    else:
+        advice = "see the moved copies in the data folder's obsidian-conflicts/"
+    return "%d Obsidian settings conflicts in 24h, from %s: %s" % (total, named, advice)
+
+
 def run(vault=VAULT_PATH, data_dir=DATA_DIR, now=None, dry_run=False):
     now = now or datetime.datetime.now()
     status = load_status(data_dir)
     conflicts = config_conflicts(vault)
+    sources = {}
+    for p in conflicts:
+        s = source_of(p, vault)
+        sources[s] = sources.get(s, 0) + 1
     dest_root = os.path.join(data_dir, "obsidian-conflicts", now.strftime("%Y-%m-%d"))
-    moved = 0
     if not dry_run:
         for p in conflicts:
             move_aside(p, vault, dest_root)
-            moved += 1
             time.sleep(PACE)
 
-    # Keep a week of (time, count) so the warning can look at the last 24 hours.
+    # Keep a week of [time, count, {source file: count}] so the warning can look at the
+    # last 24 hours. Entries from before 2026-12-19 have no breakdown ("earlier copies").
     week_ago = (now - datetime.timedelta(days=7)).isoformat(timespec="minutes")
     log = [e for e in status.get("moves", []) if e[0] >= week_ago]
-    if moved:
-        log.append([now.isoformat(timespec="minutes"), moved])
+    entry = [now.isoformat(timespec="minutes"), len(conflicts), sources]
+    if conflicts and not dry_run:
+        log.append(entry)
     day_ago = (now - datetime.timedelta(days=1)).isoformat(timespec="minutes")
-    last_day = sum(n for t, n in log if t >= day_ago) + (len(conflicts) if dry_run else 0)
+    recent = [e for e in log if e[0] >= day_ago] + ([entry] if dry_run and conflicts else [])
+    by_source, routine = {}, 0
+    for e in recent:
+        breakdown = e[2] if len(e) > 2 else {"": e[1]}
+        for s, n in breakdown.items():
+            if is_routine(s):
+                routine += n
+            else:
+                by_source[s] = by_source.get(s, 0) + n
+    last_day = routine + sum(by_source.values())
 
     warnings = []
-    if last_day >= WARN_PER_DAY:
-        warnings.append("%d Obsidian settings conflicts in 24h: a device (likely Windows) may be "
-                        "writing to .obsidian/; on Windows set Settings > Files and links > "
-                        "Override config folder to .obsidian-windows and restart" % last_day)
+    if sum(by_source.values()) >= WARN_PER_DAY:
+        warnings.append(conflict_warning(by_source))
     try:
         with open(os.path.join(vault, ".obsidian", "community-plugins.json"), encoding="utf-8") as fh:
             enabled = json.load(fh)
@@ -175,7 +222,7 @@ def run(vault=VAULT_PATH, data_dir=DATA_DIR, now=None, dry_run=False):
                         "in the note" % (len(too_long), MAX_REL_PATH, too_long[0][:80]))
     twins = identical_twins(vault)
     new = {"checked": now.isoformat(timespec="minutes"), "moves": log,
-           "conflicts_24h": last_day, "warnings": warnings, "identical_twins": twins,
+           "conflicts_24h": last_day, "routine_24h": routine, "warnings": warnings, "identical_twins": twins,
            "long_paths": too_long}
     if not dry_run:
         os.makedirs(data_dir, exist_ok=True)
@@ -191,8 +238,9 @@ def main():
     status, conflicts = run(dry_run=dry)
     stamp = status["checked"].replace("T", " ")
     verb = "would move" if dry else "moved"
-    print("%s %s %d settings conflict copies; %d in 24h; %d identical note twins%s"
-          % (stamp, verb, len(conflicts), status["conflicts_24h"], len(status["identical_twins"]),
+    print("%s %s %d settings conflict copies; %d in 24h (%d routine layout copies); %d identical note twins%s"
+          % (stamp, verb, len(conflicts), status["conflicts_24h"], status["routine_24h"],
+             len(status["identical_twins"]),
              "".join("\n  WARNING: " + w for w in status["warnings"])))
     for t in status["identical_twins"]:
         print("  identical twin (not moved): " + t)

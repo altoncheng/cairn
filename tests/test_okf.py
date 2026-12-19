@@ -1190,10 +1190,42 @@ class SyncTidy(Sandbox):
             self.write(".obsidian/workspace %d.json" % i, "{}")
         status, _ = self.s.run(self.vault, self.data, self.now)
         self.assertEqual(len(status["warnings"]), 1)
-        self.assertIn("Override config folder", status["warnings"][0])
+        self.assertIn("`.obsidian/workspace.json` (%d)" % (self.s.WARN_PER_DAY + 1), status["warnings"][0])
+        self.assertIn("Override config folder", status["warnings"][0])   # the shared folder: advise it
         # a day later the burst no longer counts
         status, _ = self.s.run(self.vault, self.data, self.now + datetime.timedelta(hours=25))
         self.assertEqual(status["warnings"], [])
+
+    def test_layout_copies_in_a_one_device_folder_are_routine(self):
+        # only Windows writes .obsidian-windows/, so copies of its window layout are
+        # iCloud tripping over quick saves, not two devices fighting: moved, not a problem
+        self.write(".obsidian-windows/workspace.json", "{}")
+        for i in range(2, 2 + self.s.WARN_PER_DAY + 5):
+            self.write(".obsidian-windows/workspace %d.json" % i, "{}")
+        status, found = self.s.run(self.vault, self.data, self.now)
+        self.assertFalse(self.exists(".obsidian-windows/workspace 2.json"))   # still moved aside
+        self.assertEqual(status["warnings"], [])
+        self.assertEqual(status["routine_24h"], self.s.WARN_PER_DAY + 5)
+        self.assertEqual(status["conflicts_24h"], len(found))
+
+    def test_other_files_in_a_one_device_folder_warn_without_override_advice(self):
+        for i in range(10, 10 + self.s.WARN_PER_DAY):
+            self.write(".obsidian-windows/app %d.json" % i, "{}")
+        status, _ = self.s.run(self.vault, self.data, self.now)
+        self.assertEqual(len(status["warnings"]), 1)
+        w = status["warnings"][0]
+        self.assertIn("`.obsidian-windows/app.json` (%d)" % (self.s.WARN_PER_DAY + 1), w)
+        self.assertNotIn("Override config folder to .obsidian-windows", w)
+        self.assertIn("more than one device", w)
+
+    def test_old_status_entries_still_count(self):
+        os.makedirs(self.data, exist_ok=True)
+        with open(os.path.join(self.data, "sync_status.json"), "w") as fh:
+            json.dump({"moves": [["2026-12-08T20:00", self.s.WARN_PER_DAY]]}, fh)
+        status, _ = self.s.run(self.vault, self.data, self.now)
+        self.assertEqual(status["conflicts_24h"], self.s.WARN_PER_DAY + 3)
+        self.assertEqual(len(status["warnings"]), 1)
+        self.assertIn("earlier copies", status["warnings"][0])
 
     def test_now_md_and_health_line_show_problems(self):
         import okf_memory
