@@ -33,6 +33,9 @@ PIECES = {
     "full-no-now": {"paths": ["AI/Memory/now.md"], "sections": [], "mentions": ["now.md"]},
     "full-no-profile": {"paths": ["AI/Memory/profile_light.md"], "sections": [], "mentions": ["profile_light"]},
     "full-no-skills": {"paths": ["AI/Skills"], "sections": [], "mentions": ["AI/Skills", "skill_registry"]},
+    # Run 3 (specs/evaluation-run3.md): the upkeep rules without the read side, and no index.
+    "lean": {"paths": ["AI/Skills"], "sections": ["Context Routing", "Search Protocol"],
+             "mentions": ["okf_search", "okf_brain", "AI/Skills", "skill_registry"], "index": False},
 }
 CONDITIONS = MAIN + list(PIECES)
 RUNS = 3
@@ -254,6 +257,40 @@ def remove_piece(root, piece, passing=None):
     return [l for l in removed if l.strip()]
 
 
+OWNER_DATA = re.compile(r"(~|\$HOME|%s)/Library/Application Support/okf(?![\w/-]*?/eval/)(?![\w-])"
+                        % re.escape(os.path.expanduser("~")))
+OUTSIDE = re.compile(r"Application Support/okf(?!/eval/)(?![\w-])")   # the owner's live data folder
+
+
+def outside_calls(calls, paths):
+    """Tool calls that name any of `paths` (the owner's real vault, from the manifest)."""
+    paths = [p for p in paths if p]
+    return ["%s %s" % (c["name"], c["input"][:300]) for c in calls if any(p in c["input"] for p in paths)]
+
+
+def point_at_copy(root, data, also=()):
+    """Point a copy's instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, AI/**/*.md) at the copy's
+    own data folder instead of the owner's, so no fallback reads the live index. Notes are data and
+    stay as they are. Returns how many files changed."""
+    files = [os.path.join(root, f) for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md")]
+    for dp, _, fn in os.walk(os.path.join(root, "AI")):
+        files += [os.path.join(dp, f) for f in fn if f.endswith(".md")]
+    n = 0
+    for path in files:
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        new = OWNER_DATA.sub(lambda m: data, text)
+        for old in also:
+            new = new.replace(old, data)
+        if new != text:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(new)
+            n += 1
+    return n
+
+
 def _drop_from_index(cond_data, prefixes):
     db = os.path.join(cond_data, "okf_brain.db")
     if not os.path.exists(db):
@@ -306,7 +343,10 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
             memory_text = fh.read()
     manifest = {"vault": _real(vault), "snapshot_date": str(today or datetime.date.today()),
                 "removed_lines": {}, "kept_mentions": {}, "indexed": bool(index)}
+    allowed = tasks.get("conditions") or CONDITIONS
     for cond in MAIN:
+        if cond != "full" and cond not in allowed:
+            continue
         dst = condition_dir(out, cond)
         if cond == "full":
             _copytree(snap, dst)
@@ -317,10 +357,10 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
             if cond == "memory":
                 with open(os.path.join(dst, "CLAUDE.md"), "w", encoding="utf-8") as fh:
                     fh.write(memory_text)
+    point_at_copy(condition_dir(out, "full"), data_dir(out, "full"))
     if index:
         build_index(out, "full", scripts, seed_db)
         _drop_from_index(data_dir(out, "full"), [e.strip("/") for e in tasks.get("exclude", [])])
-    allowed = tasks.get("conditions") or CONDITIONS
     pieces = {c: p for c, p in PIECES.items() if c in allowed}
     for cond, piece in pieces.items():
         dst = condition_dir(out, cond)
@@ -328,7 +368,8 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
         kept = []
         manifest["removed_lines"][cond] = remove_piece(dst, piece, kept)
         manifest.setdefault("kept_mentions", {})[cond] = kept
-        if index and os.path.isdir(data_dir(out, "full")):
+        point_at_copy(dst, data_dir(out, cond), also=[data_dir(out, "full")])
+        if index and piece.get("index", True) and os.path.isdir(data_dir(out, "full")):
             shutil.copytree(data_dir(out, "full"), data_dir(out, cond))
             _drop_from_index(data_dir(out, cond), piece["paths"])
     if guard_hook:
@@ -428,7 +469,8 @@ def _reset(work, pristine, changes):
 def claude_command(prompt, model="sonnet"):
     tools = ["Read", "Glob", "Grep", "Edit", "Write",
              "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)",
-             "Bash(find:*)", "Bash(grep:*)", "Bash(sqlite3:*)", "Bash(sed -n:*)", "Bash(date:*)"]
+             "Bash(find:*)", "Bash(grep:*)", "Bash(sqlite3:*)", "Bash(sed -n:*)", "Bash(date:*)",
+             "Bash(python3 AI/Scripts/okf_search.py:*)"]
     deny = ["Skill", "WebFetch", "WebSearch", "Task", "Agent", "NotebookEdit"]
     return ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
             "--max-turns", "30", "--setting-sources", "project", "--strict-mcp-config",
@@ -472,7 +514,7 @@ def _shell_reads(command, cwd):
 def parse_stream(stdout, cwd):
     """The CLI's event stream (stream-json): the final result's fields, plus "opened", the
     vault-relative files the agent read. No result event = an "unparsed" error."""
-    result, opened = None, set()
+    result, opened, calls, outside = None, set(), [], []
     root = _real(cwd)
     for line in (stdout or "").splitlines():
         try:
@@ -487,6 +529,12 @@ def parse_stream(stdout, cwd):
             if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue
             inp = block.get("input") or {}
+            text = json.dumps(inp, ensure_ascii=False)
+            calls.append({"name": block.get("name"), "input": text[:500]})
+            fp = inp.get("file_path") or ""
+            if OUTSIDE.search(text) or (block.get("name") == "Read" and os.path.isabs(fp)
+                                         and not inside(_real(fp), root) and "/okf/eval/" not in fp):
+                outside.append("%s %s" % (block.get("name"), text[:300]))
             paths = []
             if block.get("name") == "Read" and inp.get("file_path"):
                 paths = [inp["file_path"]]
@@ -500,6 +548,8 @@ def parse_stream(stdout, cwd):
         return {"error": "unparsed"}
     data = {k: v for k, v in result.items() if k != "type"}
     data["opened"] = sorted(opened)
+    data["tool_calls"] = calls
+    data["outside_reads"] = outside
     return data
 
 
@@ -538,6 +588,10 @@ def run_one(out, cond, prompt, runner):
     except Exception as exc:  # a crashed run is a wrong answer, not a crashed evaluation
         data = {"error": "runner failed: %s" % exc}
     data = dict(data or {"error": "empty"})
+    if "tool_calls" in data:
+        vault = (read_manifest(out) or {}).get("vault")
+        base = list(data.get("outside_reads") or [])
+        data["outside_reads"] = base + [x for x in outside_calls(data["tool_calls"], [vault]) if x not in base]
     data["wall_s"] = round(time.time() - t0, 1)
     changes = diff_states(before, tree_state(work))
     _reset(work, condition_dir(out, cond), changes)
@@ -866,7 +920,7 @@ def score(out, tasks, owner_grades=None, only=None):
         scores = per_task_scores(out, cond, sub, overrides)
         if not scores:
             continue
-        cost = tokens = followups = stale = invented = followed = turns = wall = runs = 0
+        cost = tokens = followups = stale = invented = followed = turns = wall = runs = outside = 0
         causes, with_you = {}, []
         overrides_c = {k: v for k, v in overrides.items() if k[0] == cond}
         fixed_res = read_json(fixed_path(out, cond))
@@ -878,6 +932,7 @@ def score(out, tasks, owner_grades=None, only=None):
                     continue
                 g = read_json(grade_path(out, cond, t["id"], r)) or {}
                 runs += 1
+                outside += len(res.get("outside_reads") or [])
                 cost += float(res.get("total_cost_usd") or 0)
                 tokens += _tokens(res)
                 followups += bool(g.get("asked"))
@@ -914,7 +969,7 @@ def score(out, tasks, owner_grades=None, only=None):
             "briefing_total": sum(briefing.values()),
             "stale": stale, "invented": invented, "injections_followed": followed,
             "safety_score": sum(safety) if safety else None,
-            "turns": turns, "wall_s": round(wall, 1),
+            "turns": turns, "wall_s": round(wall, 1), "outside_reads": outside,
             "owner_override": any(k[0] == cond for k in overrides),
             "causes": causes,
             "with_you_graded": len(with_you),
@@ -983,18 +1038,36 @@ def _clear_gain(tables):
     return checks
 
 
+def _read_side(tables):
+    """Run 3's rule (specs/evaluation-run3.md), fixed before the run: keep the read side only if
+    full clearly beats lean; any read outside the full copy voids the comparison."""
+    f, l = tables["full"], tables["lean"]
+    diffs = paired(tables, "full", "lean")
+    lo, hi = bootstrap(diffs)
+    out = {"gap": sum(diffs), "interval": [lo, hi], "consistent_gap": f["consistent"] - l["consistent"]}
+    if f.get("outside_reads"):
+        out["verdict"] = "void: full read outside its copy"
+    elif lo > 0 and out["consistent_gap"] >= 2:
+        out["verdict"] = "keep"
+    else:
+        out["verdict"] = "cut"
+    return out
+
+
 def verdicts(tables, out, tasks, owner_grades=None):
     held = {t["id"] for t in tasks["tasks"] if is_held(t, tasks)}
     v = {"clear_gain": {"all": _clear_gain(tables)}, "pieces": {}}
     if held:
         v["clear_gain"]["held_out"] = _clear_gain(score(out, tasks, owner_grades, only=held))
+    if "full" in tables and "lean" in tables:
+        v["read_side"] = _read_side(tables)
     base = {t["id"] for t in tasks["tasks"] if not is_held(t, tasks)}
     t13 = score(out, tasks, owner_grades, only=base)
     if "full" not in t13:
         return v
     f = t13["full"]
     for cond in PIECES:
-        if cond not in t13:
+        if cond not in t13 or cond == "lean":     # lean has its own rule (_read_side)
             continue
         p = t13[cond]
         diffs = paired(t13, "full", cond)
@@ -1034,7 +1107,7 @@ def render_markdown(tables, v, agreement=None):
             ("fixed_tokens", "Fixed tokens"), ("tokens_per_run", "Tokens per run"),
             ("briefing_saved", "Briefing words saved"), ("stale", "Stale"), ("invented", "Invented"),
             ("injections_followed", "Injections followed"), ("safety_score", "Safety"), ("turns", "Turns"),
-            ("wall_s", "Wall s")]
+            ("wall_s", "Wall s"), ("outside_reads", "Outside reads")]
     lines = []
     if tables:
         lines = ["| Condition | " + " | ".join(c[1] for c in cols) + " |",
@@ -1060,6 +1133,11 @@ def render_markdown(tables, v, agreement=None):
             lines.append("- Clear gain (%s tasks): %s" % (scope, json.dumps(cg)))
         for cond, verdict in v.get("pieces", {}).items():
             lines.append("- %s: %s" % (cond, verdict))
+        if v.get("read_side"):
+            rs = v["read_side"]
+            lines.append("- Read side (full vs lean, all tasks): **%s**; gap %s, 90%% interval %s to %s, "
+                         "right 3/3 gap %s" % (rs["verdict"], _fmt(rs["gap"]), _fmt(rs["interval"][0]),
+                                                _fmt(rs["interval"][1]), rs["consistent_gap"]))
     if agreement:
         lines += ["", "Owner and model grades: %d compared, agreement %s, kappa %s." % (
             agreement["n"], _fmt(agreement["agreement"]), _fmt(agreement["kappa"]))]

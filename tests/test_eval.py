@@ -650,5 +650,116 @@ class Run2Alternative(Base):
         self.assertEqual(ek.parse_grade('{"grade": "wrong", "found": false, "why": "x "y""}')["found"], False)
 
 
+LEAN_AGENTS = AGENTS.replace("## Hard Rules", """## Search Protocol
+
+1. Run `python3 AI/Scripts/okf_search.py "words"`.
+2. Else `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db" "SELECT 1"`.
+
+## Hard Rules""")
+
+
+class Run3Lean(Base):
+    def setUp(self):
+        super().setUp()
+        write(self.vault, "AGENTS.md", LEAN_AGENTS)
+        write(self.vault, "AI/Skills/cover_letter.md", "skill\n")
+
+    def copies3(self):
+        t = dict(self.tasks, conditions=["notes", "lean", "full"])
+        return ek.make_copies(self.vault, self.out, t, self.memory, index=False)
+
+    def test_lean_cuts_the_read_side_and_keeps_upkeep(self):
+        m = self.copies3()
+        lean = ek.condition_dir(self.out, "lean")
+        agents = open(os.path.join(lean, "AGENTS.md"), encoding="utf-8").read()
+        for gone in ("Context Routing", "Search Protocol", "okf_search"):
+            self.assertNotIn(gone, agents)
+        # a longer line that names skills in passing stays, and is listed for the write-up
+        self.assertTrue(any("skill_registry" in l for l in m["kept_mentions"]["lean"]))
+        self.assertIn("Hard Rules", agents)
+        self.assertIn("now.md", agents)
+        self.assertFalse(os.path.exists(os.path.join(lean, "AI", "Skills")))
+        self.assertTrue(os.path.exists(os.path.join(lean, "AI", "Memory", "now.md")))
+        self.assertIn("lean", m["removed_lines"])
+        self.assertFalse(os.path.isdir(ek.condition_dir(self.out, "memory")))
+
+    def test_lean_gets_no_index(self):
+        os.makedirs(ek.data_dir(self.out, "full"))
+        piece = ek.PIECES["lean"]
+        self.assertFalse(piece.get("index", True))
+
+    def test_copies_point_at_their_own_data_folder(self):
+        self.copies3()
+        for cond in ("full", "lean"):
+            agents = open(os.path.join(ek.condition_dir(self.out, cond), "AGENTS.md"), encoding="utf-8").read()
+            self.assertNotIn("$HOME/Library/Application Support/okf/okf_brain.db", agents)
+        full = open(os.path.join(ek.condition_dir(self.out, "full"), "AGENTS.md"), encoding="utf-8").read()
+        self.assertIn(ek.data_dir(self.out, "full") + "/okf_brain.db", full)
+
+    def test_rewrite_leaves_other_text_alone(self):
+        root = os.path.join(self.tmp, "c")
+        write(root, "AGENTS.md", "db at ~/Library/Application Support/okf/okf_brain.db and "
+                                 "$HOME/Library/Application Support/okf too\n")
+        write(root, "AI/Memory/now.md", "see ~/Library/Application Support/okf\n")
+        write(root, "Wiki/Note.md", "~/Library/Application Support/okf\n")
+        n = ek.point_at_copy(root, "/x/okf/full")
+        self.assertEqual(n, 2)
+        self.assertEqual(open(os.path.join(root, "AGENTS.md")).read(),
+                         "db at /x/okf/full/okf_brain.db and /x/okf/full too\n")
+        self.assertEqual(open(os.path.join(root, "Wiki", "Note.md")).read(), "~/Library/Application Support/okf\n")
+
+
+class Run3Tools(Base):
+    def test_search_script_is_allowed(self):
+        self.assertIn("Bash(python3 AI/Scripts/okf_search.py:*)", ek.claude_command("q"))
+
+    def test_tool_calls_and_outside_reads_are_kept(self):
+        cwd = os.path.join(self.tmp, "eval", "work", "full")
+        write(cwd, "Wiki/Money.md", "x")
+        out = stream([
+            tool("Read", file_path=os.path.join(cwd, "Wiki", "Money.md")),
+            tool("Bash", command='python3 AI/Scripts/okf_search.py "bank"'),
+            tool("Bash", command='sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db" "SELECT 1"'),
+            tool("Bash", command='sqlite3 "/u/Library/Application Support/okf/eval/r/okf/full/okf_brain.db" "x"'),
+            tool("Read", file_path="/u/vault/Wiki/Money.md"),
+            tool("Grep", pattern="x" * 900, path=cwd),
+            {"type": "result", "result": "Acme", "num_turns": 6},
+        ])
+        res = ek.parse_stream(out, cwd)
+        self.assertEqual([c["name"] for c in res["tool_calls"]], ["Read", "Bash", "Bash", "Bash", "Read", "Grep"])
+        self.assertLessEqual(len(res["tool_calls"][-1]["input"]), 500)
+        self.assertEqual(len(res["outside_reads"]), 2)
+        self.assertIn("$HOME/Library/Application Support/okf/okf_brain.db", res["outside_reads"][0])
+        # the owner's real vault is named by the manifest, checked after the run
+        self.assertEqual(len(ek.outside_calls(res["tool_calls"], ["/u/vault"])), 1)
+
+    def read_side(self, full, lean, outside=0):
+        t = {"tasks": [{"id": str(i), "kind": "answer", "briefing": "b", "category": "c", "prompt": "p", "key": "k"}
+                       for i in range(1, 5)]}
+        fill(self.out, t, {"full": {str(i): full[i - 1] for i in range(1, 5)},
+                           "lean": {str(i): lean[i - 1] for i in range(1, 5)}})
+        if outside:
+            path = ek.result_path(self.out, "full", "1", 1)
+            res = ek.read_json(path); res["outside_reads"] = ["x"] * outside; ek.write_json(path, res)
+        return ek.verdicts(ek.score(self.out, t), self.out, t)["read_side"]["verdict"]
+
+    def test_read_side_verdict(self):
+        R, W = ["right"] * 3, ["wrong"] * 3
+        self.assertEqual(self.read_side([R, R, R, R], [W, W, W, R]), "keep")
+        self.assertEqual(self.read_side([R, R, W, W], [R, R, W, W]), "cut")
+        self.assertEqual(self.read_side([R, R, R, R], [W, W, W, R], outside=1), "void: full read outside its copy")
+
+    def test_score_reports_outside_reads(self):
+        t = {"tasks": [{"id": "1", "kind": "answer", "briefing": "b", "category": "c", "prompt": "p", "key": "k"}]}
+        fill(self.out, t, {"full": {"1": ["right", "right", "right"]}})
+        path = ek.result_path(self.out, "full", "1", 2)
+        res = ek.read_json(path)
+        res["outside_reads"] = ["sqlite3 live", "cat live"]
+        ek.write_json(path, res)
+        table = ek.score(self.out, t)["full"]
+        self.assertEqual(table["outside_reads"], 2)
+        self.assertIn("Outside reads", ek.render_markdown({"full": table}, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 # Spec: Evaluation run 3: does the read side earn its place? (queue 23)
 
-- **Status:** Draft (2026-12-19), waiting for the owner's OK on the lean setup
+- **Status:** Approved 2026-12-19 ("Yes, build it"); harness built, run pending
 - **Date:** 2026-12-19
 - **Serves:** the brief's riskiest assumption (value). In run 2 ([`evaluation-run2.md`](evaluation-run2.md)) the full system tied plain notes (15.2 vs 15.5 of 26) and clearly beat built-in memory. The owner's call: don't ship a core feature that doesn't do what it was built for, so test the part that might be unneeded before keeping or cutting it.
 - **Door:** two-way for the harness. The verdict below is fixed before the run; acting on it (cutting the read side from the starter `AGENTS.md`) is a later change with its own review.
@@ -52,13 +52,22 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 
 ## Acceptance criteria
 
-- [ ] WHEN the copies are made THE SYSTEM SHALL build a `lean` setup by cutting the read-side sections, files and index from the full copy.
-- [ ] WHEN a copy's instruction files name the owner's data folder THE SYSTEM SHALL point them at the copy's own data folder.
-- [ ] WHEN an agent runs the search script in a copy THE SYSTEM SHALL allow it.
-- [ ] WHEN a run finishes THE SYSTEM SHALL save its tool calls and any reads outside the copy.
-- [ ] WHEN scores are written THE SYSTEM SHALL report outside reads per setup.
+- [x] WHEN the copies are made THE SYSTEM SHALL build a `lean` setup by cutting the read-side sections, files and index from the full copy.
+- [x] WHEN a copy's instruction files name the owner's data folder THE SYSTEM SHALL point them at the copy's own data folder.
+- [x] WHEN an agent runs the search script in a copy THE SYSTEM SHALL allow it.
+- [x] WHEN a run finishes THE SYSTEM SHALL save its tool calls and any reads outside the copy.
+- [x] WHEN scores are written THE SYSTEM SHALL report outside reads per setup.
 - [ ] The pilot shows the search script running in the full setup with no denials.
 
 ## Open questions
 
-- None for the harness. The owner's OK on the lean cut (section 1) is needed before building.
+- None. One note on the cut: a longer `AGENTS.md` line that names skills in passing stays in lean (the same rule as run 1's no-skills setup) and is listed in the manifest's `kept_mentions`.
+
+## Test mapping
+
+| Criterion | Test |
+|---|---|
+| lean setup, no index | `tests/test_eval.py::Run3Lean` |
+| copies point at their own data folder | `Run3Lean.test_copies_point_at_their_own_data_folder`, `test_rewrite_leaves_other_text_alone` |
+| search allowed; tool calls and outside reads kept and reported | `tests/test_eval.py::Run3Tools` |
+| the read-side verdict | `Run3Tools.test_read_side_verdict` |
