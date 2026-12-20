@@ -1,5 +1,7 @@
 # Evaluation: does Cairn help?
 
+> **Correction (2026-12-19): these results are unreliable.** The test copies ran inside the owner's home folder, where Claude Code also loads the owner's own global instructions. Those name the real vault, so in most runs, in every setup, the agent could and often did read the live vault instead of its copy. The comparison below is not between the setups it names. Run 3 ([`specs/evaluation-run3.md`](../specs/evaluation-run3.md)) fixes this; this page will be rewritten from it.
+
 **Short answer:** Cairn clearly beats an agent that keeps its own built-in memory. Against the same notes with no system around them, the gain was small, and on five questions written after the system was finished, it disappeared. This page says how that was measured, what it found, and what changed because of it.
 
 Run: one owner's vault, snapshot 2026-12-12, runs 2026-12-12 to 2026-12-14. Method agreed before any run: [`specs/evaluation.md`](../specs/evaluation.md). Harness: [`eval/`](../eval/). The tasks and answers stay private because they're about the owner's life; this page describes them by kind only.

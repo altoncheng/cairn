@@ -70,7 +70,34 @@ def condition_dir(out, cond):
 
 
 def work_dir(out, cond):
-    return os.path.join(out, "work", cond)
+    """Where a setup runs: the manifest's work_root (outside the owner's home), else out/work."""
+    m = read_json(os.path.join(out, "manifest.json")) or {}
+    return os.path.join(m.get("work_root") or os.path.join(out, "work"), cond)
+
+
+INSTRUCTION_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude")
+
+
+def instruction_ancestors(path):
+    """Instruction files Claude Code would load from the folders above `path` (it reads
+    CLAUDE.md and .claude/ in every parent folder, whatever --setting-sources says)."""
+    found, d = [], os.path.dirname(os.path.abspath(path))
+    while True:
+        found += [os.path.join(d, f) for f in INSTRUCTION_FILES if os.path.exists(os.path.join(d, f))]
+        parent = os.path.dirname(d)
+        if parent == d:
+            return found
+        d = parent
+
+
+def check_isolated(out, conds):
+    """Refuse to run a setup whose working folder sits below instruction files: they would
+    give every setup the owner's own rules, and with them the real vault's path."""
+    for cond in conds:
+        found = instruction_ancestors(work_dir(out, cond))
+        if found:
+            raise EvalError("%s would run below instruction files (%s); make the copies with a work "
+                            "root outside your home folder" % (cond, ", ".join(found)))
 
 
 def data_dir(out, cond):
@@ -270,7 +297,16 @@ def outside_calls(calls, paths):
     return ["%s %s" % (c["name"], c["input"][:300]) for c in calls if any(p in c["input"] for p in paths)]
 
 
-def point_at_copy(root, data, also=()):
+def _path_forms(path):
+    """The ways instructions spell a path: as given, resolved, and from $HOME or ~."""
+    forms, home = [path, _real(path)], os.path.expanduser("~")
+    for p in list(forms):
+        if p.startswith(home + os.sep):
+            forms += ["$HOME" + p[len(home):], "~" + p[len(home):]]
+    return sorted(set(forms), key=len, reverse=True)
+
+
+def point_at_copy(root, data, also=(), vault=None, work=None):
     """Point a copy's instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, AI/**/*.md) at the copy's
     own data folder instead of the owner's, so no fallback reads the live index. Notes are data and
     stay as they are. Returns how many files changed."""
@@ -286,6 +322,9 @@ def point_at_copy(root, data, also=()):
         new = OWNER_DATA.sub(lambda m: data, text)
         for old in also:
             new = new.replace(old, data)
+        for v in ([vault] if isinstance(vault, str) else vault or []):
+            if work:
+                new = new.replace(v, work)    # the real vault's path names the working copy instead
         if new != text:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(new)
@@ -321,7 +360,7 @@ def _env_for(out, cond, base=None):
 
 
 def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=None, seed_db=None,
-                guard_hook=None):
+                guard_hook=None, work_root=None):
     """Snapshot the vault once and build every condition's pristine copy. Returns the manifest."""
     if inside(out, vault):
         raise EvalError("the evaluation folder must be outside the vault")
@@ -343,7 +382,9 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
     if memory_path:
         with open(memory_path, encoding="utf-8") as fh:
             memory_text = fh.read()
-    manifest = {"vault": _real(vault), "snapshot_date": str(today or datetime.date.today()),
+    work_root = os.path.abspath(work_root) if work_root else os.path.join(out, "work")
+    work = lambda c: os.path.join(work_root, c)
+    manifest = {"vault": _real(vault), "work_root": work_root, "snapshot_date": str(today or datetime.date.today()),
                 "removed_lines": {}, "kept_mentions": {}, "indexed": bool(index)}
     allowed = tasks.get("conditions") or DEFAULT_CONDITIONS
     for cond in MAIN:
@@ -359,7 +400,7 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
             if cond == "memory":
                 with open(os.path.join(dst, "CLAUDE.md"), "w", encoding="utf-8") as fh:
                     fh.write(memory_text)
-    point_at_copy(condition_dir(out, "full"), data_dir(out, "full"))
+    point_at_copy(condition_dir(out, "full"), data_dir(out, "full"), vault=_path_forms(vault), work=work("full"))
     if index:
         build_index(out, "full", scripts, seed_db)
         _drop_from_index(data_dir(out, "full"), [e.strip("/") for e in tasks.get("exclude", [])])
@@ -370,7 +411,7 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
     for cond, piece in pieces.items():
         dst = condition_dir(out, cond)
         _copytree(condition_dir(out, "full"), dst)
-        point_at_copy(dst, data_dir(out, cond), also=[data_dir(out, "full")])
+        point_at_copy(dst, data_dir(out, cond), also=[data_dir(out, "full")], vault=work("full"), work=work(cond))
         kept = []
         manifest["removed_lines"][cond] = remove_piece(dst, piece, kept)
         manifest.setdefault("kept_mentions", {})[cond] = kept
@@ -383,6 +424,12 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
         for cond in ["full"] + list(pieces):
             install_guard(out, cond, guard_hook)
     manifest["guard_hook"] = guard_hook
+    for cond in os.listdir(os.path.join(out, "conditions")):
+        # no auto-memory: a run must not leave notes for the next one
+        path = os.path.join(condition_dir(out, cond), ".claude", "settings.json")
+        settings = read_json(path) or {}
+        settings["autoMemoryEnabled"] = False
+        write_json(path, settings)
     write_json(os.path.join(out, "manifest.json"), manifest)
     return manifest
 
@@ -631,6 +678,7 @@ def run_all(out, tasks, runner, max_runs=None, runs=RUNS):
     """Run pending (task, condition, run) triples in plan order. Returns how many ran."""
     manifest = read_manifest(out)
     check_outside_vault(out, manifest)
+    check_isolated(out, sorted({c for _, c, _ in run_plan(tasks, runs)}))
     tmap = task_map(tasks)
     done = 0
     for tid, cond, r in run_plan(tasks, runs):
@@ -652,6 +700,7 @@ def run_all(out, tasks, runner, max_runs=None, runs=RUNS):
 def run_fixed(out, runner, conditions=CONDITIONS):
     """One no-tool run per condition, to measure what it loads before doing anything."""
     done = 0
+    check_isolated(out, [c for c in conditions if os.path.isdir(condition_dir(out, c))])
     for cond in conditions:
         path = fixed_path(out, cond)
         if os.path.exists(path) or not os.path.isdir(condition_dir(out, cond)):

@@ -39,6 +39,12 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 
 **2b. The copies get a vector store.** The owner's search blends keyword and vector results, but no copy in runs 1 or 2 had a vector store, so the full system searched by keyword only. `make_copies` builds one for every copy that has an index, after the left-out notes are dropped from that index, seeded from the owner's store to save embedding time. Lean has neither.
 
+**2c. The copies run in isolation (found in the pilot, 2026-12-19).** Claude Code reads `CLAUDE.md` and `.claude/` in every folder above the working folder, whatever `--setting-sources` says. The copies ran inside the owner's home, so every run in every setup loaded the owner's global rules (`~/.claude/CLAUDE.md`): the real vault's path, and "read `profile_light.md` and `now.md` first". In runs 1 and 2 most runs in every setup show the real vault in a blocked command or the answer (run 2: notes 55/78, full 44/78, memory 33/78), and reads that went through weren't logged, so those runs didn't compare the setups they named. Now:
+- the setups run from a work root outside the home folder (`--work-root`: on macOS a folder under the Shared user folder, readable by the owner only), and `run.py` refuses to start if any folder above a copy holds `CLAUDE.md`, `CLAUDE.local.md` or `.claude/`;
+- every copy's `.claude/settings.json` turns auto-memory off, so no run leaves notes for the next;
+- the real vault's path, in any spelling, is rewritten to the working copy's in the copy's instruction files.
+The pilot (5 runs across the three setups) loaded no outside rules, read nothing outside its copy, ran search with vectors, and never saw the real path.
+
 **3. Every run keeps its tool calls.** Results gain `tool_calls`: each call's tool name and its input, cut to 500 characters. They also gain `outside_reads`: paths read or queried outside the copy and its data folder. `score.py` reports `outside_reads` per setup, and any nonzero count is reported next to the scores.
 
 **4. Tasks.** All 26 tasks from run 2, with no new held-out set: lean wasn't tuned on any of them, and the scores still split by which tasks the full system was tuned on. Before the snapshot, an independent agent refreshes the keys of the 4 date-dependent tasks (3, 10, r2-1, r2-2) so they're true on the snapshot day. Claude doesn't read the task files. The owner checks the 4 refreshed keys with the 8 from run 2.
@@ -59,7 +65,9 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 - [x] WHEN an agent runs the search script in a copy THE SYSTEM SHALL allow it.
 - [x] WHEN a run finishes THE SYSTEM SHALL save its tool calls and any reads outside the copy.
 - [x] WHEN scores are written THE SYSTEM SHALL report outside reads per setup.
-- [ ] The pilot shows the search script running in the full setup with no denials.
+- [x] The pilot shows the search script running in the full setup with no denials.
+- [x] WHEN a copy would run below instruction files THE SYSTEM SHALL refuse to start.
+- [x] WHEN copies are made THE SYSTEM SHALL turn auto-memory off in each and point the real vault's path at the working copy.
 
 ## Open questions
 
@@ -74,3 +82,5 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 | copies point at their own data folder | `Run3Lean.test_copies_point_at_their_own_data_folder`, `test_rewrite_leaves_other_text_alone` |
 | search allowed; tool calls and outside reads kept and reported | `tests/test_eval.py::Run3Tools` |
 | the read-side verdict | `Run3Tools.test_read_side_verdict` |
+| isolation: work root, refusal, auto-memory off, vault path rewritten | `tests/test_eval.py::Run3Isolation` |
+| vector store built after exclusions | `tests/test_eval.py::Run3Vectors` |

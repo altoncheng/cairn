@@ -24,10 +24,12 @@ def main():
     ap.add_argument("--guard-hook", help="the edit checker's hook script, as a path inside the vault "
                     "(e.g. AI/Scripts/vault_guard_hook.sh); installed in the full-system copies")
     ap.add_argument("--no-index", action="store_true")
+    ap.add_argument("--work-root", help="where the setups run; must have no CLAUDE.md or .claude/ in any folder "
+                    "above it, so not inside your home folder (on macOS, a folder in the Shared user folder)")
     a = ap.parse_args()
     try:
         tasks = ek.load_tasks(a.tasks)
-        m = ek.make_copies(a.vault, a.out, tasks, a.memory, index=not a.no_index, scripts=a.scripts, seed_db=a.seed_db,
+        m = ek.make_copies(a.vault, a.out, tasks, a.memory, index=not a.no_index, scripts=a.scripts, seed_db=a.seed_db, work_root=a.work_root,
                             guard_hook=a.guard_hook)
     except ek.EvalError as exc:
         sys.exit("make_copies: %s" % exc)

@@ -112,7 +112,7 @@ class Copies(Base):
             for dp, _, fn in os.walk(root):
                 self.assertFalse(set(fn) & {".env", "credentials.json", "token.json"}, (cond, dp))
         notes = ek.condition_dir(self.out, "notes")
-        self.assertEqual(sorted(os.listdir(notes)), ["Active", "Wiki"])
+        self.assertEqual(sorted(os.listdir(notes)), [".claude", "Active", "Wiki"])   # .claude: auto-memory off
         memory = ek.condition_dir(self.out, "memory")
         self.assertIn("Built-in memory", open(os.path.join(memory, "CLAUDE.md")).read())
         self.assertFalse(os.path.exists(os.path.join(memory, "AI")))
@@ -152,7 +152,8 @@ class Copies(Base):
         self.assertFalse(os.path.exists(os.path.join(ek.data_dir(self.out, "full-no-now"), "vault-guard",
                                                      "baseline", "AI", "Memory", "now.md")))
         for cond in ("notes", "memory"):
-            self.assertFalse(os.path.exists(os.path.join(ek.condition_dir(self.out, cond), ".claude")))
+            settings = ek.read_json(os.path.join(ek.condition_dir(self.out, cond), ".claude", "settings.json"))
+            self.assertNotIn("hooks", settings)          # no edit checker, only auto-memory off
 
     def test_refuses_real_vault(self):
         inside = os.path.join(self.vault, "eval-out")
@@ -782,6 +783,45 @@ class Run3Tools(Base):
         table = ek.score(self.out, t)["full"]
         self.assertEqual(table["outside_reads"], 2)
         self.assertIn("Outside reads", ek.render_markdown({"full": table}, {}))
+
+
+class Run3Isolation(Base):
+    """Claude Code reads CLAUDE.md and .claude/ in every folder above the working folder, so a
+    copy run from inside the owner's home loads the owner's global rules (specs/evaluation-run3.md)."""
+
+    def test_refuses_to_run_below_instruction_files(self):
+        parent = os.path.join(self.tmp, "home")
+        write(parent, ".claude/CLAUDE.md", "Vault: /real/vault\n")
+        ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False,
+                       work_root=os.path.join(parent, "work"))
+        with self.assertRaises(ek.EvalError) as e:
+            ek.run_all(self.out, self.tasks, lambda *a: fake_result())
+        self.assertIn(".claude", str(e.exception))
+
+    def test_runs_in_the_work_root(self):
+        root = os.path.join(self.tmp, "clean", "work")
+        ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False, work_root=root)
+        self.assertEqual(ek.work_dir(self.out, "full"), os.path.join(root, "full"))
+        seen = []
+        ek.run_all(self.out, self.tasks, lambda prompt, cwd, env: seen.append(cwd) or fake_result(), max_runs=1)
+        self.assertTrue(seen[0].startswith(root))
+
+    def test_real_vault_path_points_at_the_copy(self):
+        write(self.vault, "AI/global.md", "Vault: `%s` (call it <vault>)\n" % self.vault)
+        root = os.path.join(self.tmp, "clean", "work")
+        ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False, work_root=root)
+        text = open(os.path.join(ek.condition_dir(self.out, "full"), "AI", "global.md")).read()
+        self.assertNotIn(self.vault, text)
+        self.assertIn(os.path.join(root, "full"), text)
+
+    def test_auto_memory_off_in_every_copy(self):
+        ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False,
+                       guard_hook="AI/Scripts/hook.sh")
+        for cond in ek.DEFAULT_CONDITIONS:
+            s = ek.read_json(os.path.join(ek.condition_dir(self.out, cond), ".claude", "settings.json"))
+            self.assertIs(s.get("autoMemoryEnabled"), False, cond)
+        s = ek.read_json(os.path.join(ek.condition_dir(self.out, "full"), ".claude", "settings.json"))
+        self.assertIn("hooks", s)
 
 
 if __name__ == "__main__":
