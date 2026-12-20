@@ -364,15 +364,16 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
         build_index(out, "full", scripts, seed_db)
         _drop_from_index(data_dir(out, "full"), [e.strip("/") for e in tasks.get("exclude", [])])
         seed_store = os.path.join(os.path.dirname(seed_db), "okf_vectors.db") if seed_db else None
-        manifest["vectors"] = build_vectors(out, "full", scripts, seed_store)
+        models = os.path.join(os.path.dirname(seed_db), "models") if seed_db else None
+        manifest["vectors"] = build_vectors(out, "full", scripts, seed_store, models)
     pieces = {c: p for c, p in PIECES.items() if c in allowed}
     for cond, piece in pieces.items():
         dst = condition_dir(out, cond)
         _copytree(condition_dir(out, "full"), dst)
+        point_at_copy(dst, data_dir(out, cond), also=[data_dir(out, "full")])
         kept = []
         manifest["removed_lines"][cond] = remove_piece(dst, piece, kept)
         manifest.setdefault("kept_mentions", {})[cond] = kept
-        point_at_copy(dst, data_dir(out, cond), also=[data_dir(out, "full")])
         if index and piece.get("index", True) and os.path.isdir(data_dir(out, "full")):
             shutil.copytree(data_dir(out, "full"), data_dir(out, cond))
             _drop_from_index(data_dir(out, cond), piece["paths"])
@@ -410,7 +411,7 @@ def install_guard(out, cond, hook):
                     shutil.copy2(os.path.join(dp, f), os.path.join(base, rel))
 
 
-def build_vectors(out, cond, scripts, seed_store=None):
+def build_vectors(out, cond, scripts, seed_store=None, models=None):
     """Build a copy's vector store from its own index, as the owner's setup has one. Run after
     excluded notes are dropped from the index, so they can't come back through vectors. Seeding
     with the owner's store only saves embedding time: notes not in the copy's index are dropped."""
@@ -419,6 +420,9 @@ def build_vectors(out, cond, scripts, seed_store=None):
         return False
     if seed_store and os.path.exists(seed_store):
         shutil.copy2(seed_store, os.path.join(data_dir(out, cond), "okf_vectors.db"))
+    dst_models = os.path.join(data_dir(out, cond), "models")
+    if models and os.path.isdir(models) and not os.path.exists(dst_models):
+        shutil.copytree(models, dst_models, symlinks=False)   # the embedding model, needed to search too
     env = _env_for(out, cond)
     env["OKF_VAULT_PATH"] = condition_dir(out, cond)
     p = subprocess.run(["python3", script], env=env, cwd=condition_dir(out, cond), capture_output=True,
