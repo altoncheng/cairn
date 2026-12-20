@@ -98,6 +98,7 @@ To tell *not found* from *misread*, two things are new:
 ## Open questions
 
 - **Live index read from the copies (found 2026-12-19, affects runs 1 and 2).** In the setups with `AGENTS.md`, the agent runs `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db"` because the instructions name that path, so it searches the live index, not the copy's seeded one, and can see notes newer than the snapshot. Fix for run 3: point the copy's instructions at `$OKF_DATA_DIR`, and keep each run's tool calls so outside reads can be counted. Not fixed for run 2; read the "full" vs "notes" gap with this in mind. The live index also still holds notes the copies exclude, such as the owner's evaluation-task note; no run opened that note's file, but a search could show its description.
+- **The search script was blocked (found 2026-12-19).** The run's allowed commands didn't include `python3 AI/Scripts/okf_search.py`: it was denied 303 times, in 42 of 78 full runs, so run 2 didn't test search. Fixed in run 3 ([`evaluation-run3.md`](evaluation-run3.md)).
 - **`opened` under-counts.** Grep, `grep`, `ls` and `sqlite3` output aren't counted, so `not_found` is an upper bound.
 
 ## Results

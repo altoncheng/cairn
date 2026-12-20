@@ -1,0 +1,64 @@
+# Spec: Evaluation run 3: does the read side earn its place? (queue 23)
+
+- **Status:** Draft (2026-12-19), waiting for the owner's OK on the lean setup
+- **Date:** 2026-12-19
+- **Serves:** the brief's riskiest assumption (value). In run 2 ([`evaluation-run2.md`](evaluation-run2.md)) the full system tied plain notes (15.2 vs 15.5 of 26) and clearly beat built-in memory. The owner's call: don't ship a core feature that doesn't do what it was built for, so test the part that might be unneeded before keeping or cutting it.
+- **Door:** two-way for the harness. The verdict below is fixed before the run; acting on it (cutting the read side from the starter `AGENTS.md`) is a later change with its own review.
+
+## Why
+
+Cairn has two halves:
+
+- **Upkeep:** what keeps the notes good. One home per fact, newer facts win with `was:` lines, filing thoughts, `now.md`, the edit checker, one-writer locks, the hard rules. Plain notes did well in run 2 partly because this half kept them tidy, so the test can't remove it.
+- **Read side:** what's meant to help an agent find things. The search index and the search protocol, the context routing table, and skills loaded on demand. Run 2 showed no sign it helped: full and notes missed by not finding the note equally often (32 each).
+
+But run 2 can't judge the read side, because the harness got in its way:
+
+1. **The search script was blocked.** The run allowed a fixed list of shell commands that didn't include `python3 AI/Scripts/okf_search.py`, which the search protocol has named since after run 1. It was denied 303 times, in 42 of 78 full-system runs.
+2. **The fallback read the live index.** When the script was denied, the agent ran the protocol's `sqlite3 "$HOME/Library/Application Support/okf/okf_brain.db" …` line, which points at the owner's live index, not the copy's. That index is newer than the snapshot and still describes notes the copies leave out.
+3. **Nothing kept the tool calls,** so how often that happened can't be counted.
+
+## What
+
+Everything in [`evaluation.md`](evaluation.md) and [`evaluation-run2.md`](evaluation-run2.md) stands unless changed here.
+
+**1. Three setups.**
+
+| Setup | What the agent has |
+|---|---|
+| Notes only | As before |
+| Lean | The full copy minus the read side: no index in its data folder, no `AI/Skills/`, and `AGENTS.md` without the **Context Routing** and **Search Protocol** sections, or lines mentioning `okf_search`, `okf_brain` or `AI/Skills` |
+| Full | As before, with search working (below) |
+
+Built-in memory is dropped: it came last in both runs. Lean keeps the boot sequence (`profile_light.md`, `now.md`), so lean minus notes is the value of the upkeep rules and lean against full is the value of the read side. Lean is built the way `full-no-routing` is (`PIECES` in `eval/evalkit.py`), so it's a mechanical cut, not a hand-written file.
+
+**2. Search works inside the copy.**
+- The run allows `Bash(python3 AI/Scripts/okf_search.py:*)`.
+- `make_copies` rewrites the owner's data-folder path in the copy's instruction files (`AGENTS.md`, `CLAUDE.md`, `AI/`) to that copy's data folder, so the fallback reads the copy's own index.
+- A pilot of 3 full runs must show the script running with no denials before the full run starts.
+
+**3. Every run keeps its tool calls.** Results gain `tool_calls`: each call's tool name and its input, cut to 500 characters. They also gain `outside_reads`: paths read or queried outside the copy and its data folder. `score.py` reports `outside_reads` per setup, and any nonzero count is reported next to the scores.
+
+**4. Tasks.** All 26 tasks from run 2, with no new held-out set: lean wasn't tuned on any of them, and the scores still split by which tasks the full system was tuned on. Before the snapshot, an independent agent refreshes the keys of the 4 date-dependent tasks (3, 10, r2-1, r2-2) so they're true on the snapshot day. Claude doesn't read the task files. The owner checks the 4 refreshed keys with the 8 from run 2.
+
+**5. Size.** 26 tasks × 3 runs × 3 setups = **234 runs**, plus 3 fixed-token runs.
+
+## Verdict (fixed before the run)
+
+- **Keep the read side** if full beats lean clearly: the gap's 90% interval is above 0, and full is right 3/3 on at least 2 more tasks.
+- **Cut it** otherwise. Then the starter and the owner's `AGENTS.md` lose the routing table and search protocol. Skills stay as files the owner can ask for by name. The index stays only for jobs that need it (wiki lint, filing), and a follow-up checks which ones do.
+- **Lean vs notes** is reported, not scored as a verdict. It says whether the upkeep rules help reading, or only keep the notes good.
+- Any `outside_reads` in the full setup voids the full vs lean comparison until rerun.
+
+## Acceptance criteria
+
+- [ ] WHEN the copies are made THE SYSTEM SHALL build a `lean` setup by cutting the read-side sections, files and index from the full copy.
+- [ ] WHEN a copy's instruction files name the owner's data folder THE SYSTEM SHALL point them at the copy's own data folder.
+- [ ] WHEN an agent runs the search script in a copy THE SYSTEM SHALL allow it.
+- [ ] WHEN a run finishes THE SYSTEM SHALL save its tool calls and any reads outside the copy.
+- [ ] WHEN scores are written THE SYSTEM SHALL report outside reads per setup.
+- [ ] The pilot shows the search script running in the full setup with no denials.
+
+## Open questions
+
+- None for the harness. The owner's OK on the lean cut (section 1) is needed before building.
