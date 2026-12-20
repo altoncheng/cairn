@@ -259,6 +259,8 @@ Rules every change must keep. Specs cite them by number; each should have a test
 |---|---|---|
 | Where the index lives | Data folder outside the vault | In the vault: synced to every device, full text in a git-visible path |
 | Search | FTS5 keyword with stemming, ranked by bm25 with titles weighted 10× (`okf_search.py`); optional local vectors blended in (2026-12-15) | Embeddings as the only search: they lose exact lookups agents type. Embeddings left out entirely (the earlier choice): the search test set showed keyword search finds 3 of 10 differently worded queries, and the blend raised that, with the store's age in the health line so it can't go stale unnoticed again |
+| How agents find notes | Browse and grep, steered by the small "where knowledge lives" table in `AGENTS.md`, `now.md` and working memory (2026-12-20) | A routing table, a search protocol and a loaded skill list: evaluation run 3 found they added nothing clear (full 19.8 vs lean 19.0 of 26) while costing upkeep. Lean's gain over plain notes came mostly from the memory files, which hold the facts themselves |
+| Keeping the map current | By hand, at major structural changes (a new area or project made on purpose); "Where Things Go" stays a light filing map for people and the filer (2026-12-20) | Co-managed rows that Cairn adds or a check that flags stale rows: structure rarely changes, so the machinery would cost more than it saves |
 | Instructions | One `AGENTS.md`, stubs import it | One file per tool: they drift apart |
 | Memory | Three tiers by rate of change, stale flags from sources | One memory file: old facts stated as current |
 | Task list | One board, inbox plus Projects column | A separate backlog board: two places to look, the second goes stale |
@@ -305,3 +307,4 @@ Rules every change must keep. Specs cite them by number; each should have a test
 - **Windows:** paths and the data folder are handled, but the scripts have not been run on Windows; scheduling there is Task Scheduler and undocumented.
 - **Single writer:** two machines running the cron jobs on one synced vault are not coordinated.
 - **Script names** keep their `okf_` prefix for now.
+- **When search earns its place:** run 3's tasks rarely needed it. Overlapping notes and subjects with many synonyms are where vector search should help; test that with tasks written for it before telling agents to use the index again.
