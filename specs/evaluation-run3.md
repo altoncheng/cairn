@@ -1,6 +1,6 @@
 # Spec: Evaluation run 3: does the read side earn its place? (queue 23)
 
-- **Status:** Run 2026-12-19 to 12-20; verdict **cut**, provisional until the owner checks the 12 keys (8 from run 2, 4 refreshed)
+- **Status:** Run 2026-12-19 to 12-20; verdict **cut**, applied 2026-12-20 at the owner's go-ahead (starter `AGENTS.md`, the owner's vault `AGENTS.md`, `docs/design.md` §3.2). Still provisional until the owner checks the keys; if they change the verdict, revert those edits
 - **Date:** 2026-12-19
 - **Serves:** the brief's riskiest assumption (value). In run 2 ([`evaluation-run2.md`](evaluation-run2.md)) the full system tied plain notes (15.2 vs 15.5 of 26) and clearly beat built-in memory. The owner's call: don't ship a core feature that doesn't do what it was built for, so test the part that might be unneeded before keeping or cutting it.
 - **Door:** two-way for the harness. The verdict below is fixed before the run; acting on it (cutting the read side from the starter `AGENTS.md`) is a later change with its own review.
@@ -99,3 +99,11 @@ The pilot (5 runs across the three setups) loaded no outside rules, read nothing
 - **Full vs lean: +0.8 (-1.0 to 2.8), right 3/3 gap 0. Verdict: cut** (rule fixed before the run). Full asks the owner less (0.10 vs 0.21 per correct) and invents less (7 vs 11), but uses more tokens per run (166k vs 142k).
 - **New held-out tasks (8):** lean 6.8, full 6.7, notes 5.0.
 - With isolation, runs 1 and 2's tie between notes and full is gone; that tie was the leak.
+
+## Applied (2026-12-20)
+
+- The starter `AGENTS.md` lost its search section; a short "Finding things" section says to browse and grep from the "where knowledge lives" table, `now.md` and working memory. The weighing guidelines stay: they are judgment rules, not navigation, and full invented and misread a little less than lean, so they may carry part of its small edge. This makes the shipped setup lean plus those guidelines, which run 3 didn't test exactly.
+- The owner's vault `AGENTS.md` lost the Context Routing table and the Search Protocol the same way. Rules that only lived in the cut text moved out first: the Goals and Traits homes, journal privacy, never AI-rewriting card notes.
+- Kept: the index and vectors (the thought filer and two skills use them), `okf_search.py`, skills (harnesses load them natively).
+- Later runs can't rebuild `full-no-routing` or `lean` from the owner's vault any more, since the sections are gone; compare against a snapshot taken before 2026-12-20 if that's ever needed.
+- **Next run:** score "times asked" (follow-ups per correct) as part of the verdict. The owner counts their review time as the scarce resource. In run 3 full asked 0.10 per correct answer and lean 0.21, but the gap reversed on held-out tasks (0.15 vs 0.00), so it didn't change this verdict.
