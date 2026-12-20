@@ -37,6 +37,8 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 - `make_copies` rewrites the owner's data-folder path in the copy's instruction files (`AGENTS.md`, `CLAUDE.md`, `AI/`) to that copy's data folder, so the fallback reads the copy's own index.
 - A pilot of 3 full runs must show the script running with no denials before the full run starts.
 
+**2b. The copies get a vector store.** The owner's search blends keyword and vector results, but no copy in runs 1 or 2 had a vector store, so the full system searched by keyword only. `make_copies` builds one for every copy that has an index, after the left-out notes are dropped from that index, seeded from the owner's store to save embedding time. Lean has neither.
+
 **3. Every run keeps its tool calls.** Results gain `tool_calls`: each call's tool name and its input, cut to 500 characters. They also gain `outside_reads`: paths read or queried outside the copy and its data folder. `score.py` reports `outside_reads` per setup, and any nonzero count is reported next to the scores.
 
 **4. Tasks.** All 26 tasks from run 2, with no new held-out set: lean wasn't tuned on any of them, and the scores still split by which tasks the full system was tuned on. Before the snapshot, an independent agent refreshes the keys of the 4 date-dependent tasks (3, 10, r2-1, r2-2) so they're true on the snapshot day. Claude doesn't read the task files. The owner checks the 4 refreshed keys with the 8 from run 2.
@@ -61,7 +63,8 @@ Built-in memory is dropped: it came last in both runs. Lean keeps the boot seque
 
 ## Open questions
 
-- None. One note on the cut: a longer `AGENTS.md` line that names skills in passing stays in lean (the same rule as run 1's no-skills setup) and is listed in the manifest's `kept_mentions`.
+- Lean runs on the held-out tasks too: it is a whole setup, not "full minus one piece", and it's opt-in, so task files without a `conditions` list plan as before.
+- One note on the cut: a longer `AGENTS.md` line that names skills in passing stays in lean (the same rule as run 1's no-skills setup) and is listed in the manifest's `kept_mentions`.
 
 ## Test mapping
 

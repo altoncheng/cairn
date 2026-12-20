@@ -38,6 +38,8 @@ PIECES = {
              "mentions": ["okf_search", "okf_brain", "AI/Skills", "skill_registry"], "index": False},
 }
 CONDITIONS = MAIN + list(PIECES)
+DEFAULT_CONDITIONS = [c for c in CONDITIONS if c != "lean"]   # lean only when a task file asks
+WHOLE = MAIN + ["lean"]   # setups that stand on their own, not "full minus one piece"
 RUNS = 3
 SECRETS = {".env", "credentials.json", "token.json", "settings.local.json"}
 SKIP_DIRS = {".git", ".trash", ".obsidian", ".obsidian-windows"}
@@ -190,10 +192,10 @@ def task_map(tasks):
 
 
 def conditions_for(task, tasks=None):
-    """The setups a task runs in: the task file's "conditions" (default all), and only the
-    main three for held-out tasks."""
-    allowed = (tasks or {}).get("conditions") or CONDITIONS
-    return [c for c in (MAIN if is_held(task, tasks) else CONDITIONS) if c in allowed]
+    """The setups a task runs in: the task file's "conditions" (default all). Held-out tasks run
+    only in whole setups: the main three and lean, never a full copy minus one piece."""
+    allowed = (tasks or {}).get("conditions") or DEFAULT_CONDITIONS
+    return [c for c in (WHOLE if is_held(task, tasks) else CONDITIONS) if c in allowed]
 
 
 # ---------- copies ----------
@@ -343,7 +345,7 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
             memory_text = fh.read()
     manifest = {"vault": _real(vault), "snapshot_date": str(today or datetime.date.today()),
                 "removed_lines": {}, "kept_mentions": {}, "indexed": bool(index)}
-    allowed = tasks.get("conditions") or CONDITIONS
+    allowed = tasks.get("conditions") or DEFAULT_CONDITIONS
     for cond in MAIN:
         if cond != "full" and cond not in allowed:
             continue
@@ -361,6 +363,8 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
     if index:
         build_index(out, "full", scripts, seed_db)
         _drop_from_index(data_dir(out, "full"), [e.strip("/") for e in tasks.get("exclude", [])])
+        seed_store = os.path.join(os.path.dirname(seed_db), "okf_vectors.db") if seed_db else None
+        manifest["vectors"] = build_vectors(out, "full", scripts, seed_store)
     pieces = {c: p for c, p in PIECES.items() if c in allowed}
     for cond, piece in pieces.items():
         dst = condition_dir(out, cond)
@@ -372,6 +376,8 @@ def make_copies(vault, out, tasks, memory_path, index=True, scripts=None, today=
         if index and piece.get("index", True) and os.path.isdir(data_dir(out, "full")):
             shutil.copytree(data_dir(out, "full"), data_dir(out, cond))
             _drop_from_index(data_dir(out, cond), piece["paths"])
+            if manifest.get("vectors"):
+                build_vectors(out, cond, scripts)    # starts from full's store; drops the removed notes
     if guard_hook:
         for cond in ["full"] + list(pieces):
             install_guard(out, cond, guard_hook)
@@ -402,6 +408,24 @@ def install_guard(out, cond, hook):
                     rel = os.path.relpath(os.path.join(dp, f), root)
                     os.makedirs(os.path.join(base, os.path.dirname(rel)), exist_ok=True)
                     shutil.copy2(os.path.join(dp, f), os.path.join(base, rel))
+
+
+def build_vectors(out, cond, scripts, seed_store=None):
+    """Build a copy's vector store from its own index, as the owner's setup has one. Run after
+    excluded notes are dropped from the index, so they can't come back through vectors. Seeding
+    with the owner's store only saves embedding time: notes not in the copy's index are dropped."""
+    script = os.path.join(scripts or "", "okf_vectors.py")
+    if not scripts or not os.path.exists(script) or not os.path.exists(os.path.join(data_dir(out, cond), "okf_brain.db")):
+        return False
+    if seed_store and os.path.exists(seed_store):
+        shutil.copy2(seed_store, os.path.join(data_dir(out, cond), "okf_vectors.db"))
+    env = _env_for(out, cond)
+    env["OKF_VAULT_PATH"] = condition_dir(out, cond)
+    p = subprocess.run(["python3", script], env=env, cwd=condition_dir(out, cond), capture_output=True,
+                       text=True, timeout=3600, stdin=subprocess.DEVNULL)
+    if p.returncode:
+        raise EvalError("vector build failed for %s: %s" % (cond, (p.stderr or p.stdout)[-500:]))
+    return True
 
 
 def build_index(out, cond, scripts, seed_db=None):

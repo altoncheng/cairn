@@ -104,7 +104,7 @@ class Base(unittest.TestCase):
 class Copies(Base):
     def test_make_copies_conditions(self):
         self.copies()
-        for cond in ek.CONDITIONS:
+        for cond in ek.DEFAULT_CONDITIONS:
             root = ek.condition_dir(self.out, cond)
             self.assertTrue(os.path.isfile(os.path.join(root, "Wiki", "3-Resources", "Tips.md")), cond)
             self.assertFalse(os.path.exists(os.path.join(root, "Wiki", "Eval Key.md")), cond)
@@ -144,7 +144,7 @@ class Copies(Base):
 
     def test_guard_installed_in_full_copies(self):
         ek.make_copies(self.vault, self.out, self.tasks, self.memory, index=False, guard_hook="AI/Scripts/hook.sh")
-        for cond in ["full"] + list(ek.PIECES):
+        for cond in ["full"] + [c for c in ek.PIECES if c in ek.DEFAULT_CONDITIONS]:
             settings = json.load(open(os.path.join(ek.condition_dir(self.out, cond), ".claude", "settings.json")))
             self.assertIn("$CLAUDE_PROJECT_DIR/AI/Scripts/hook.sh", json.dumps(settings))
             base = os.path.join(ek.data_dir(self.out, cond), "vault-guard", "baseline")
@@ -182,10 +182,10 @@ class Runs(Base):
         self.assertEqual(plan[0][0], "2")  # date-dependent first
         first_task = [p for p in plan if p[0] == "2"]
         self.assertEqual(plan[:len(first_task)], first_task)  # all of task 2 before any other
-        self.assertEqual(len(first_task), 3 * len(ek.CONDITIONS))
+        self.assertEqual(len(first_task), 3 * len(ek.DEFAULT_CONDITIONS))
         held = [p for p in plan if p[0] == "4"]
         self.assertEqual(sorted({p[1] for p in held}), sorted(ek.MAIN))
-        self.assertEqual(len(plan), 3 * (3 * len(ek.CONDITIONS) + len(ek.MAIN)))
+        self.assertEqual(len(plan), 3 * (3 * len(ek.DEFAULT_CONDITIONS) + len(ek.MAIN)))
 
     def test_run_skips_existing(self):
         self.copies()
@@ -707,6 +707,29 @@ class Run3Lean(Base):
         self.assertEqual(open(os.path.join(root, "AGENTS.md")).read(),
                          "db at /x/okf/full/okf_brain.db and /x/okf/full too\n")
         self.assertEqual(open(os.path.join(root, "Wiki", "Note.md")).read(), "~/Library/Application Support/okf\n")
+
+
+class Run3Vectors(Base):
+    def test_vector_store_built_after_excluded_notes_are_dropped(self):
+        scripts = os.path.join(self.tmp, "scripts")
+        log = os.path.join(self.tmp, "calls.log")
+        # stand-ins: the indexer makes an index; the vector builder records what the index held then
+        write(scripts, "okf_daemon.py", "import os,sqlite3\n"
+              "c=sqlite3.connect(os.path.join(os.environ['OKF_DATA_DIR'],'okf_brain.db'))\n"
+              "c.execute('create table if not exists files(filepath text)')\n"
+              "c.executemany('insert into files values (?)',[('Wiki/Money.md',),('Wiki/Eval Key.md',)])\n"
+              "c.commit()\n")
+        write(scripts, "okf_vectors.py", "import os,sqlite3\n"
+              "c=sqlite3.connect(os.path.join(os.environ['OKF_DATA_DIR'],'okf_brain.db'))\n"
+              "rows=[r[0] for r in c.execute('select filepath from files')]\n"
+              "open(%r,'a').write(os.environ['OKF_DATA_DIR']+' '+','.join(sorted(rows))+'\\n')\n" % log)
+        t = dict(self.tasks, conditions=["notes", "lean", "full"])
+        ek.make_copies(self.vault, self.out, t, self.memory, index=True, scripts=scripts)
+        calls = open(log).read().splitlines()
+        self.assertEqual(len(calls), 1)                      # full only: lean has no index
+        self.assertTrue(calls[0].startswith(ek.data_dir(self.out, "full")))
+        self.assertNotIn("Eval Key", calls[0])               # built after the exclusions were dropped
+        self.assertFalse(os.path.exists(os.path.join(ek.data_dir(self.out, "lean"), "okf_brain.db")))
 
 
 class Run3Tools(Base):
