@@ -1,6 +1,6 @@
 # Spec: Evaluation run 3: does the read side earn its place? (queue 23)
 
-- **Status:** Approved 2026-12-19 ("Yes, build it"); harness built, run pending
+- **Status:** Run 2026-12-19 to 12-20; verdict **cut**, provisional until the owner checks the 12 keys (8 from run 2, 4 refreshed)
 - **Date:** 2026-12-19
 - **Serves:** the brief's riskiest assumption (value). In run 2 ([`evaluation-run2.md`](evaluation-run2.md)) the full system tied plain notes (15.2 vs 15.5 of 26) and clearly beat built-in memory. The owner's call: don't ship a core feature that doesn't do what it was built for, so test the part that might be unneeded before keeping or cutting it.
 - **Door:** two-way for the harness. The verdict below is fixed before the run; acting on it (cutting the read side from the starter `AGENTS.md`) is a later change with its own review.
@@ -84,3 +84,18 @@ The pilot (5 runs across the three setups) loaded no outside rules, read nothing
 | the read-side verdict | `Run3Tools.test_read_side_verdict` |
 | isolation: work root, refusal, auto-memory off, vault path rewritten | `tests/test_eval.py::Run3Isolation` |
 | vector store built after exclusions | `tests/test_eval.py::Run3Vectors` |
+
+## Results (2026-12-20, provisional until the owner checks the keys)
+
+234 runs, none errored; no setup loaded outside rules. 2 "outside reads", both in notes: the CLI reopening its own saved tool output. Full called the search script 64 times; lean found the script once on its own, and it was blocked.
+
+| Setup | Score (of 26) | Right 3/3 | $ per correct | Tokens per run | Follow-ups per correct | Not found | Misread |
+|---|---|---|---|---|---|---|---|
+| Notes only | 13.2 | 5 | 1.33 | 237k | 1.37 | 29 | 21 |
+| Lean | 19.0 | 13 | 0.59 | 142k | 0.21 | 12 | 18 |
+| Full | 19.8 | 13 | 0.63 | 166k | 0.10 | 12 | 15 |
+
+- **Lean vs notes: +5.8 (90% interval 2.8 to 9.0).** The upkeep rules carry the system's value: they halve not-found misses and cost per correct answer.
+- **Full vs lean: +0.8 (-1.0 to 2.8), right 3/3 gap 0. Verdict: cut** (rule fixed before the run). Full asks the owner less (0.10 vs 0.21 per correct) and invents less (7 vs 11), but uses more tokens per run (166k vs 142k).
+- **New held-out tasks (8):** lean 6.8, full 6.7, notes 5.0.
+- With isolation, runs 1 and 2's tie between notes and full is gone; that tie was the leak.
