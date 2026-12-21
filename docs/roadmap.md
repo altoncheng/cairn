@@ -16,7 +16,7 @@ Show that the system beats an agent with the same notes and its own built-in mem
 
 **Evaluation result (2026-12-14):** a clear gain over built-in memory, so Cairn isn't cut; no gain on the held-out tasks, so the next run needs fresh ones. Its lessons became queue 13, 14, 17, 18 and 19, which finish this milestone. See [`evaluation.md`](evaluation.md).
 
-**Run 3 (2026-12-20), the first isolated run:** runs 1 and 2 turned out to have leaked the real vault into every setup, so their comparisons are void. Run 3 found the upkeep half (memory that holds the facts, a small map) clearly beats plain notes (19.0 vs 13.2 of 26), and the read side (routing table, search protocol, index for agents) adds nothing clear, so it was cut. That meets "cut down to the parts that did help". Milestone 1 is done once the owner checks the run's 10 answer keys. See [`evaluation.md`](evaluation.md) and design §10.
+**Run 3 (2026-12-20), the first isolated run:** runs 1 and 2 turned out to have leaked the real vault into every setup, so their comparisons are void. Run 3 found the upkeep half (memory that holds the facts, a small map) clearly beats plain notes (18.0 vs 12.8 of 26), and the read side (routing table, search protocol, index for agents) adds nothing clear, so it was cut. That meets "cut down to the parts that did help". The owner checked the answer keys the same day (2 corrected, verdict unchanged): **Milestone 1 is done.** See [`evaluation.md`](evaluation.md) and design §10.
 
 ## Milestone 2: Used every day
 

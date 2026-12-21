@@ -1,8 +1,8 @@
 # Evaluation: does Cairn help?
 
-> **Provisional (2026-12-20):** the owner hasn't yet checked 10 of the answer keys. The numbers can still move, and this page will say so if they do.
+> **Final (2026-12-20):** the owner checked the 10 answer keys that needed it. Two were corrected and their 18 answers regraded; the numbers below include that, and the verdict didn't change.
 
-**Short answer:** yes, mostly because of the upkeep half. An agent given the same notes plus Cairn's small memory files and map answered about 45% more questions right than with the notes alone. It also cost less than half as much per correct answer and asked the owner about a sixth as often. The search machinery Cairn used to add on top (a routing table, a search protocol, an index for agents) added nothing clear, so it was cut.
+**Short answer:** yes, mostly because of the upkeep half. An agent given the same notes plus Cairn's small memory files and map answered about 40% more questions right than with the notes alone. It also cost less than half as much per correct answer and asked the owner about a sixth as often. The search machinery Cairn used to add on top (a routing table, a search protocol, an index for agents) added nothing clear, so it was cut.
 
 Run 3: one owner's vault, snapshot 2026-12-19, run 2026-12-19 to 12-20. Method agreed before the run: [`specs/evaluation-run3.md`](../specs/evaluation-run3.md), building on [`specs/evaluation.md`](../specs/evaluation.md) and [`specs/evaluation-run2.md`](../specs/evaluation-run2.md). Harness: [`eval/`](../eval/). The tasks and answers stay private because they're about the owner's life, so this page describes them only by kind.
 
@@ -26,15 +26,15 @@ Scores are out of 26. "Right 3/3" counts the tasks answered right in all three r
 
 | Setup | Score | Right 3/3 | $ per correct answer | Tokens per run | Times it asked the owner, per correct answer | Not found | Misread | Invented facts |
 |---|---|---|---|---|---|---|---|---|
-| Notes only | 13.2 | 5 | 1.33 | 237k | 1.37 | 29 | 21 | 13 |
-| Lean | 19.0 | **13** | **0.59** | **142k** | 0.21 | 12 | 18 | 11 |
-| Full | **19.8** | **13** | 0.63 | 166k | **0.10** | 12 | 15 | 7 |
+| Notes only | 12.8 | 5 | 1.37 | 237k | 1.40 | 29 | 20 | 13 |
+| Lean | 18.0 | 11 | **0.62** | **142k** | 0.22 | 12 | 20 | 10 |
+| Full | **19.2** | **12** | 0.65 | 166k | **0.10** | 12 | 15 | 7 |
 
-**Upkeep over notes: a clear gain.** Lean scored 5.8 higher than notes only (interval 2.8 to 9.0). It was right every time on 8 more tasks and missed the right note less than half as often. It cost less than half as much per correct answer and asked the owner about a sixth as often. Lean opened working memory in nearly half its runs and often answered from it: memory that holds the facts, kept current, did more than anything that points at them.
+**Upkeep over notes: a clear gain.** Lean scored 5.2 higher than notes only (interval 2.3 to 8.3). It was right every time on 6 more tasks and missed the right note less than half as often. It cost less than half as much per correct answer and asked the owner about a sixth as often. Lean opened working memory in nearly half its runs and often answered from it: memory that holds the facts, kept current, did more than anything that points at them.
 
-**Read side over upkeep: no clear gain, so it was cut.** Full scored 0.8 higher than lean (interval −1.0 to 2.8), with no extra tasks right every time, and used 17% more tokens per run. The rule fixed before the run said to keep the read side only if the gap was clearly above zero *and* full got at least 2 more tasks right every time, so it was cut from `AGENTS.md`. Full did ask the owner less often and invented fewer facts. The asking gap reversed on the held-out tasks, though (full 0.15, lean 0.00), so it looks like tuning, not search.
+**Read side over upkeep: no clear gain, so it was cut.** Full scored 1.2 higher than lean (interval −0.5 to 3.0), with 1 more task right every time, and used 17% more tokens per run. The rule fixed before the run said to keep the read side only if the gap was clearly above zero *and* full got at least 2 more tasks right every time, so it was cut from `AGENTS.md`. Full did ask the owner less often, misread less and invented fewer facts, so it is close; the rule asked for a clear gain, and this isn't one. The asking gap reversed on the held-out tasks, though (full 0.15, lean 0.00), so it looks like tuning, not search.
 
-**Held-out tasks:** lean 6.8, full 6.7, notes only 5.0, out of 8. The gain held on questions the system was never tuned on.
+**Held-out tasks:** lean 6.3, full 6.2, notes only 4.7, out of 8. The gain held on questions the system was never tuned on.
 
 **Isolation held:** no setup loaded outside instructions. There were 2 reads outside a copy, both in notes only, and both were the CLI reopening its own saved output. In full, the search script ran 64 times.
 

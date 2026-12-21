@@ -1,6 +1,6 @@
 # Spec: Evaluation run 3: does the read side earn its place? (queue 23)
 
-- **Status:** Run 2026-12-19 to 12-20; verdict **cut**, applied 2026-12-20 at the owner's go-ahead (starter `AGENTS.md`, the owner's vault `AGENTS.md`, `docs/design.md` §3.2). Still provisional until the owner checks the keys; if they change the verdict, revert those edits
+- **Status:** Run 2026-12-19 to 12-20; verdict **cut**, applied 2026-12-20 at the owner's go-ahead (starter `AGENTS.md`, the owner's vault `AGENTS.md`, `docs/design.md` §3.2). Final: the owner checked the keys 2026-12-20 (2 corrected, 18 answers regraded), verdict unchanged
 - **Date:** 2026-12-19
 - **Serves:** the brief's riskiest assumption (value). In run 2 ([`evaluation-run2.md`](evaluation-run2.md)) the full system tied plain notes (15.2 vs 15.5 of 26) and clearly beat built-in memory. The owner's call: don't ship a core feature that doesn't do what it was built for, so test the part that might be unneeded before keeping or cutting it.
 - **Door:** two-way for the harness. The verdict below is fixed before the run; acting on it (cutting the read side from the starter `AGENTS.md`) is a later change with its own review.
@@ -85,19 +85,20 @@ The pilot (5 runs across the three setups) loaded no outside rules, read nothing
 | isolation: work root, refusal, auto-memory off, vault path rewritten | `tests/test_eval.py::Run3Isolation` |
 | vector store built after exclusions | `tests/test_eval.py::Run3Vectors` |
 
-## Results (2026-12-20, provisional until the owner checks the keys)
+## Results (2026-12-20, after the owner's key check)
 
 234 runs, none errored; no setup loaded outside rules. 2 "outside reads", both in notes: the CLI reopening its own saved tool output. Full called the search script 64 times; lean found the script once on its own, and it was blocked.
 
 | Setup | Score (of 26) | Right 3/3 | $ per correct | Tokens per run | Follow-ups per correct | Not found | Misread |
 |---|---|---|---|---|---|---|---|
-| Notes only | 13.2 | 5 | 1.33 | 237k | 1.37 | 29 | 21 |
-| Lean | 19.0 | 13 | 0.59 | 142k | 0.21 | 12 | 18 |
-| Full | 19.8 | 13 | 0.63 | 166k | 0.10 | 12 | 15 |
+| Notes only | 12.8 | 5 | 1.37 | 237k | 1.40 | 29 | 20 |
+| Lean | 18.0 | 11 | 0.62 | 142k | 0.22 | 12 | 20 |
+| Full | 19.2 | 12 | 0.65 | 166k | 0.10 | 12 | 15 |
 
-- **Lean vs notes: +5.8 (90% interval 2.8 to 9.0).** The upkeep rules carry the system's value: they halve not-found misses and cost per correct answer.
-- **Full vs lean: +0.8 (-1.0 to 2.8), right 3/3 gap 0. Verdict: cut** (rule fixed before the run). Full asks the owner less (0.10 vs 0.21 per correct) and invents less (7 vs 11), but uses more tokens per run (166k vs 142k).
-- **New held-out tasks (8):** lean 6.8, full 6.7, notes 5.0.
+- **Lean vs notes: +5.2 (90% interval 2.3 to 8.3).** The upkeep rules carry the system's value: they halve not-found misses and cost per correct answer.
+- **Full vs lean: +1.2 (-0.5 to 3.0), right 3/3 gap 1. Verdict: cut** (rule fixed before the run). Full asks the owner less (0.10 vs 0.22 per correct), misreads less (15 vs 20) and invents less (7 vs 10), but uses more tokens per run (166k vs 142k).
+- **New held-out tasks (8):** lean 6.3, full 6.2, notes 4.7.
+- **Key check:** the owner confirmed 8 keys and corrected 2 (tasks 3 and r2-5). In both, the true answer is a fact the notes don't hold yet, so an answer giving what the notes show is graded partly right. That cost every setup equally and raised stale counts to 6 to 7 per setup. Before the check: notes 13.2, lean 19.0, full 19.8; same verdict.
 - With isolation, runs 1 and 2's tie between notes and full is gone; that tie was the leak.
 
 ## Applied (2026-12-20)
@@ -106,4 +107,4 @@ The pilot (5 runs across the three setups) loaded no outside rules, read nothing
 - The owner's vault `AGENTS.md` lost the Context Routing table and the Search Protocol the same way. Rules that only lived in the cut text moved out first: the Goals and Traits homes, journal privacy, never AI-rewriting card notes.
 - Kept: the index and vectors (the thought filer and two skills use them), `okf_search.py`, skills (harnesses load them natively).
 - Later runs can't rebuild `full-no-routing` or `lean` from the owner's vault any more, since the sections are gone; compare against a snapshot taken before 2026-12-20 if that's ever needed.
-- **Next run:** score "times asked" (follow-ups per correct) as part of the verdict. The owner counts their review time as the scarce resource. In run 3 full asked 0.10 per correct answer and lean 0.21, but the gap reversed on held-out tasks (0.15 vs 0.00), so it didn't change this verdict.
+- **Next run:** score "times asked" (follow-ups per correct) as part of the verdict. The owner counts their review time as the scarce resource. In run 3 full asked 0.10 per correct answer and lean 0.22, but the gap reversed on held-out tasks (0.15 vs 0.00), so it didn't change this verdict.
