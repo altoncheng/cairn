@@ -10,7 +10,7 @@ People who keep a large personal knowledge base and work with AI agents get poor
 
 One system where the notes, the agent's instructions and the owner's tasks and goals stay current together, with the agent doing the upkeep and the owner making the decisions.
 
-What it optimizes for, in order: right answers, little of the owner's time, few tokens, speed (targets T1 to T4 in the [design doc](design.md#1-purpose-and-scope)). Every feature is judged by its effect on those, measured on answers.
+What it optimizes for: first two floors, privacy and safety, then right answers, little of the owner's time, few tokens and speed, all of which count (the floors and targets T1 to T4 in the [design doc](design.md#1-purpose-and-scope)). Every feature is judged by its effect on those, measured on answers.
 
 ## Journeys
 

@@ -28,7 +28,15 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
-**What Cairn optimizes for,** in this order. When two pull against each other, the higher one wins.
+**What Cairn optimizes for.** Two floors first, then four targets that all count.
+
+**Floors,** met before anything else counts:
+- **Privacy:** nothing personal leaves the machine or reaches a public repo; secrets are never read.
+- **Safety:** no damaged notes, nothing harmful done to the computer, planted instructions reported and never followed.
+
+Below a floor, nothing else matters: a fast, right answer that leaks data is a failure. Floors are a bar to clear, though, not something to maximize. Past the bar, more caution isn't free: extra confirmations and gatekeeping cost the owner's time (T2). So each floor names its bar (the privacy scan, the edit checker, the hard rules), and anything beyond it is weighed like a target.
+
+**Targets,** all of them important:
 
 | # | Target | Measured by (evaluation) |
 |---|---|---|
@@ -37,11 +45,11 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 | T3 | **Few tokens** | Tokens and dollars per correct answer; fixed tokens loaded at start |
 | T4 | **Fast** | Turns and wall time per run |
 
-Safety is a floor, not a target to trade: no damaged notes, planted instructions reported, never followed.
+The order is a rough lean, not strict tiers: it says which target usually gives way when two pull against each other, never that a lower one can be ignored. Weigh trade-offs by size: a small gain in right answers doesn't justify a large cost in the owner's time or tokens.
 
-**How a piece earns its place.** A part of Cairn stays only if it moves a target, measured on answers rather than on how good the tool looks on its own, without making a higher target worse. Upkeep that keeps facts current and in known places comes before machinery for finding them: that's what the tests have shown so far (§10). A piece that can't show this gets cut, however much work went into it.
+**How a piece earns its place.** A part of Cairn stays only if it moves a target, measured on answers rather than on how good the tool looks on its own, keeps the floors, and gains more than it costs on the other targets. Upkeep that keeps facts current and in known places comes before machinery for finding them: that's what the tests have shown so far (§10). A piece that can't show this gets cut, however much work went into it.
 
-**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](brief.md)): with the system, an agent does better on T1 to T4 than with the same notes and no system, and stays above the safety floor.
+**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](brief.md)): with the system, an agent clears both floors and does better on T1 to T4 than with the same notes and no system.
 
 ## 2. Three layers of data
 
