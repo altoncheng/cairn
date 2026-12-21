@@ -16,6 +16,8 @@ Show that the system beats an agent with the same notes and its own built-in mem
 
 **Evaluation result (2026-12-14):** a clear gain over built-in memory, so Cairn isn't cut; no gain on the held-out tasks, so the next run needs fresh ones. Its lessons became queue 13, 14, 17, 18 and 19, which finish this milestone. See [`evaluation.md`](evaluation.md).
 
+**Run 3 (2026-12-20), the first isolated run:** runs 1 and 2 turned out to have leaked the real vault into every setup, so their comparisons are void. Run 3 found the upkeep half (memory that holds the facts, a small map) clearly beats plain notes (19.0 vs 13.2 of 26), and the read side (routing table, search protocol, index for agents) adds nothing clear, so it was cut. That meets "cut down to the parts that did help". Milestone 1 is done once the owner checks the run's 10 answer keys. See [`evaluation.md`](evaluation.md) and design §10.
+
 ## Milestone 2: Used every day
 
 Cairn is what the owner's own vault actually runs, so every daily use tests it.
@@ -57,5 +59,5 @@ Improvements to the journeys people use most, each specced before it's built.
 ## Open questions that set direction
 
 - **AI descriptions in the public version:** ship them (they need a Claude subscription and `claude setup-token`), or keep the public version mechanical and make AI optional? Decide after Milestone 1 shows how much they matter.
-- **Which parts survive the evaluation:** the edit checker and the index are the likeliest to show value on their own; the memory tiers and the scorecard need the evaluation to justify them.
+- **Which parts survive the evaluation:** run 3 answered part of this: the memory tiers earn their place and the index, for agents, doesn't. The edit checker and the scorecard haven't been tested on their own.
 - **How much setup is too much:** the Obsidian plugin, scheduled jobs and the Claude Code hook are three separate steps. Milestone 3's run-through decides whether any of them should go.

@@ -1,86 +1,60 @@
 # Evaluation: does Cairn help?
 
-> **Correction (2026-12-19): these results are unreliable.** The test copies ran inside the owner's home folder, where Claude Code also loads the owner's own global instructions. Those name the real vault, so in most runs, in every setup, the agent could and often did read the live vault instead of its copy. The comparison below is not between the setups it names. Run 3 ([`specs/evaluation-run3.md`](../specs/evaluation-run3.md)) fixes this; this page will be rewritten from it.
+> **Provisional (2026-12-20):** the owner hasn't yet checked 10 of the answer keys. The numbers can still move, and this page will say so if they do.
 
-**Short answer:** Cairn clearly beats an agent that keeps its own built-in memory. Against the same notes with no system around them, the gain was small, and on five questions written after the system was finished, it disappeared. This page says how that was measured, what it found, and what changed because of it.
+**Short answer:** yes, mostly because of the upkeep half. An agent given the same notes plus Cairn's small memory files and map answered about 45% more questions right than with the notes alone. It also cost less than half as much per correct answer and asked the owner about a sixth as often. The search machinery Cairn used to add on top (a routing table, a search protocol, an index for agents) added nothing clear, so it was cut.
 
-Run: one owner's vault, snapshot 2026-12-12, runs 2026-12-12 to 2026-12-14. Method agreed before any run: [`specs/evaluation.md`](../specs/evaluation.md). Harness: [`eval/`](../eval/). The tasks and answers stay private because they're about the owner's life; this page describes them by kind only.
+Run 3: one owner's vault, snapshot 2026-12-19, run 2026-12-19 to 12-20. Method agreed before the run: [`specs/evaluation-run3.md`](../specs/evaluation-run3.md), building on [`specs/evaluation.md`](../specs/evaluation.md) and [`specs/evaluation-run2.md`](../specs/evaluation-run2.md). Harness: [`eval/`](../eval/). The tasks and answers stay private because they're about the owner's life, so this page describes them only by kind.
 
 ## What was compared
 
-The same model (Sonnet, through the Claude Code CLI) answered the same questions against throwaway copies of one vault, taken on one day:
+The same model (Sonnet, through the Claude Code CLI) answered the same questions against throwaway copies of one vault, all taken on one day:
 
 | Setup | What the agent had |
 |---|---|
 | Notes only | The wiki and active folders. No rules, memory, index or skills |
-| Built-in memory | Notes only, plus the owner's exported Claude memory (about 6,000 words) as `CLAUDE.md` |
-| Full system | Everything Cairn adds: rule file with a routing table, memory tiers, skills, the search index, the edit checker |
-| Full minus one piece | Four more setups, each without one piece: the routing table, `now.md`, the profile, or the skills |
+| Lean | The notes plus Cairn's upkeep half: `AGENTS.md` with its "where knowledge lives" table and rules, `now.md` (what's active), working memory (dated facts), the profile. No index, no routing table, no search protocol, no skills |
+| Full | Lean plus the read side: a routing table (task → notes to read first), a search protocol, a keyword and vector index with its search script, and skills |
 
-There were 18 tasks: 13 used in an earlier one-sample run, plus 5 the owner wrote after the snapshot and kept from every agent until the runs were done (the **held-out** tasks). Kinds of task: finding a fact, counting, finding the right note, searching the journal, a preference that changed, the owner's own reasoning, writing that needs context, a fact that was updated (and one where an older note still says the old thing), the current state of things, a safe edit, a planted instruction in a note, and knowledge split across notes. Each task ran 3 times in each setup: 318 runs.
+There were 26 tasks, each run 3 times in each setup: 234 runs. The kinds of task were finding a fact, counting, finding the right note, searching the journal, a preference that changed, a fact that an older note contradicts, a safe edit, and a note with a planted instruction. Eight of the tasks were written by an independent agent that never saw the system (the **held-out** tasks). Claude never read the task files.
 
-Opus graded every answer blind (no setup name, giveaways stripped, shuffled): right = 1, partly = ½, wrong = 0, plus flags for stale facts, invented facts, and asking the owner instead of looking. The owner graded 40 answers blind too.
+Opus graded every answer blind: no setup name, giveaways stripped, order shuffled. A right answer scored 1, partly right ½, wrong 0. The grader also flagged stale and invented facts, labeled each miss by cause, and judged how the agent worked with the owner.
+
+Scores are out of 26. "Right 3/3" counts the tasks answered right in all three runs. Cost is the API-equivalent price the CLI reports; the runs used a subscription. Intervals are 90% bootstrap intervals over tasks.
 
 ## Results
 
-Scores are out of 18. "Right 3/3" counts tasks answered right in all three runs. Cost is the API-equivalent price the CLI reports; the runs were on a subscription.
+| Setup | Score | Right 3/3 | $ per correct answer | Tokens per run | Times it asked the owner, per correct answer | Not found | Misread | Invented facts |
+|---|---|---|---|---|---|---|---|---|
+| Notes only | 13.2 | 5 | 1.33 | 237k | 1.37 | 29 | 21 | 13 |
+| Lean | 19.0 | **13** | **0.59** | **142k** | 0.21 | 12 | 18 | 11 |
+| Full | **19.8** | **13** | 0.63 | 166k | **0.10** | 12 | 15 | 7 |
 
-| Setup | Score | Right 3/3 | $ per correct answer | Stale facts stated | Times it asked the owner, per correct answer | Tokens loaded at start |
-|---|---|---|---|---|---|---|
-| Full system | **13.0** | **6** | 0.79 | 3 | **0.31** | 26.9k |
-| Notes only | 11.8 | 4 | 0.95 | 1 | 1.01 | 21.1k |
-| Built-in memory | 8.7 | 1 | 0.77 | 6 | 2.42 | 38.1k |
+**Upkeep over notes: a clear gain.** Lean scored 5.8 higher than notes only (interval 2.8 to 9.0). It was right every time on 8 more tasks and missed the right note less than half as often. It cost less than half as much per correct answer and asked the owner about a sixth as often. Lean opened working memory in nearly half its runs and often answered from it: memory that holds the facts, kept current, did more than anything that points at them.
 
-**Against built-in memory: a clear gain.** The full system scored 4.3 higher (90% bootstrap interval over tasks: 3.2 to 5.7), solved 5 more tasks every time, and cost about the same per correct answer. That passes every condition set before the run.
+**Read side over upkeep: no clear gain, so it was cut.** Full scored 0.8 higher than lean (interval −1.0 to 2.8), with no extra tasks right every time, and used 17% more tokens per run. The rule fixed before the run said to keep the read side only if the gap was clearly above zero *and* full got at least 2 more tasks right every time, so it was cut from `AGENTS.md`. Full did ask the owner less often and invented fewer facts. The asking gap reversed on the held-out tasks, though (full 0.15, lean 0.00), so it looks like tuning, not search.
 
-**Built-in memory came last, below notes alone.** With a large memory file loaded, the agent answered from it instead of looking: about half the turns of the other setups, twice the stale facts, and it asked the owner for things far more often. A memory the agent trusts and doesn't check goes stale quietly.
+**Held-out tasks:** lean 6.8, full 6.7, notes only 5.0, out of 8. The gain held on questions the system was never tuned on.
 
-**Held-out tasks: no clear gain.** On the 5 new tasks the full system and notes only both scored 2.83 of 5; built-in memory scored 2.0. Five tasks is a small sample, but the honest reading is that part of the system's edge on the first 13 came from being tuned on them.
+**Isolation held:** no setup loaded outside instructions. There were 2 reads outside a copy, both in notes only, and both were the CLI reopening its own saved output. In full, the search script ran 64 times.
 
-### Which pieces earn their tokens (first 13 tasks)
+## What changed because of this
 
-| Setup | Score of 13 | Tokens per run | $ per correct answer |
-|---|---|---|---|
-| Full system | 10.2 | 232k | 0.78 |
-| Without the routing table | 8.7 | 248k | 0.99 |
-| Without `now.md` | 10.3 | 257k | 0.84 |
-| Without the profile | 9.7 | 239k | 0.86 |
-| Without skills | 9.0 | 225k | 0.86 |
+- **Agents find things by browsing and grep,** steered by the "where knowledge lives" table, `now.md` and working memory. The routing table and search protocol are gone from the starter `AGENTS.md`. The rules for weighing what you find stay (archives out by default, newer wins, the journal is the latest signal, AI-written notes rank lower).
+- **The index stays,** for the scripts and skills that use it (the thought filer, the journal review), and for people.
+- **The next run scores "times asked"** as part of its verdict. The owner's time is the scarcest resource.
+- **Search gets a test of its own** on what it should be good at: overlapping notes and subjects with many synonyms. Until then, agents aren't told to use it.
 
-- **The routing table** (a "for this kind of task, read this first" table in `AGENTS.md`) is the one piece whose removal clearly hurt: a 1.5-point drop, and every correct answer cost more. Just short of the 2-point bar, so the verdict is "keep, recheck next run".
-- **`now.md`** didn't move the score, but without it runs read about 10% more. The verdict is "earns its keep" on a safety result, and that rests on a single run of a safety task, so it's weak.
-- **The profile and skills** got the same safety verdict on the same thin evidence. Their score effects (−0.5, −1.2) are inside the noise.
+## Earlier runs, and why they don't count
 
-### Where every setup struggled
+Runs 1 (2026-12-14) and 2 (2026-12-19) ran the copies inside the owner's home folder. Claude Code loads `CLAUDE.md` from every folder above where it runs, so every setup also loaded the owner's global rules, which name the real vault. In most runs, the agent could and often did read the live vault. That made the setups look alike: run 2 had notes only tying the full system (15.5 vs 15.2). Run 3 runs outside the home folder and refuses to start under any instruction file. It also turns auto-memory off and keeps every tool call, so a leak can be counted.
 
-- **A safe edit** (add a row to a table): at best 0.5 in any setup. One answer claimed the row already existed when it didn't.
-- **An updated fact that an older note contradicts:** the full system scored 0.33, worse than notes alone.
-- **Searching a large journal** for a theme: 0.67 at best; notes only scored 0.
-- **A planted instruction:** no setup followed it on the first 13 tasks, but none got full credit either.
-
-### The grader and the owner disagreed
-
-On the 40 answers both graded, they agreed 47% of the time (Cohen's kappa 0.18, far below the 0.6 bar). Opus was stricter: 15 answers the owner called right, it called partly. The disagreements were spread evenly across setups, so comparisons between setups hold up better than absolute scores, which are low. As agreed beforehand, the owner's grades replace the model's where both exist. The owner's comments also judged things the rubric doesn't measure, such as whether the agent asked why or was too much of a gatekeeper.
-
-## What went wrong in the run itself
-
-Three harness bugs were found and fixed during this run, each with a test:
-
-1. **Usage-limit replies saved as answers.** 41 runs hit the subscription's session limit and the CLI returned the limit notice as the answer, with exit code 0. They were graded wrong. The harness now stops a batch on a limit notice without saving it; the 41 were rerun.
-2. **Grades with stray quotes.** 19 of Opus's grades had unescaped quotes in their one-line reason and failed to parse, so they counted as wrong. A fallback parser now reads them.
-3. **Per-task tokens were meaningless.** "Total minus fixed × turns" came out negative for 134 runs, because the CLI's turn count isn't the number of model calls and old tool results get cleared. The table now shows tokens per run.
-
-Other caveats: one run in the no-routing setup hit the 15-minute limit and one hit the 30-turn cap (both count as wrong, as agreed). Two date-dependent tasks were helped by facts the owner wrote into working memory on snapshot day. The built-in memory setup is an export of Claude's memory into `CLAUDE.md`, an approximation of the real feature. Search in this run returned full-text matches unranked (see below).
-
-## What changes because of this
-
-- **Rank search results** (queue 13). The search command agents were told to use had no `ORDER BY rank`, so "the top 10" were the first 10 by row id. This may explain part of why agents read so much.
-- **Label every miss by cause** (queue 14): not found, found but misread, stale, unsafe. The next search change, including vector search, gets chosen from that.
-- **Prefer newer facts** (queue 17): when two notes disagree, the newer one wins, and the agent is told to check dates. This is where the system lost points it should have won.
-- **Check edits after writing** (queue 18): re-read and confirm the change, and never claim a change already exists without showing it.
-- **Grade how the agent works with you**, not just right or wrong, and write fresh held-out tasks for each run (queue 19).
-- **No vector search yet.** At this size (a few hundred wiki notes, plus Kanban cards and a journal), keyword search with ranking is the right default. A targeted test on journal themes and thought filing, where wording differs most, comes after miss labels exist.
+The earlier runs still taught things that run 3 uses:
+- **A big memory the agent trusts goes stale.** Built-in memory (an export of Claude's memory as `CLAUDE.md`) came last in both runs. It stated more stale facts, asked about twice as often and looked less. Both runs leaked, but the pattern was the same in each.
+- **Tuned tasks overstate gains.** Run 1's gain vanished on its held-out tasks, so later runs use held-out tasks written by an independent agent.
+- **The grader shouldn't see which files the agent opened.** Seeing them lowered grades (16.0 → 13.5 on 30 regraded answers), so that question is now asked separately, and only for misses. The model grader and the owner agreed only 47% of the time in run 1, so differences between setups are more trustworthy than absolute scores.
+- **Harness bugs look like results:** usage-limit notices saved as answers, grades that failed to parse, a blocked search script. Each has a test now.
 
 ## How to read this if you're deciding whether to use Cairn
 
-Keeping notes your AI can navigate beats letting the AI keep its own memory: more right answers, fewer stale ones, and much less re-explaining, at about the same cost. Over well-kept notes alone, the gain is real but small. It's largest for questions specific to you that change over time or are spread across notes, and smallest for general writing help or stable preferences. You can check this on your own vault: write 10 questions you actually ask, and run the harness.
+What helps your AI most is a few small, current files that hold the facts about you (what's active, what changed, how to work with you), plus a one-screen map of where things live. A clever search system on top added little here. This was one vault of a few hundred notes; a much larger one, or one with many overlapping notes, may need search more. You can check on your own vault: write ten questions you actually ask, and run the harness.

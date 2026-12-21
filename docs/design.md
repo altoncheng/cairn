@@ -15,7 +15,7 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 | # | Capability | Components |
 |---|---|---|
 | C1 | Manage a second brain: a folder structure with one home per kind of knowledge | Starter vault (`templates/vault`), the filing map (config `filing_map`), `init.py`, `okf_sync_tidy.py`, `okf_wiki_lint.py` |
-| C2 | AI navigates it through a regular index | `okf_daemon.py` (FTS database, `index.md`, `log.md` health line), `AI/Memory/now.md`, the search protocol in `AGENTS.md` |
+| C2 | AI finds what it needs: a small map plus memory that holds the facts, and its own tools for the rest (§10) | The "where knowledge lives" table in `AGENTS.md`, `AI/Memory/now.md` and working memory; `okf_daemon.py` keeps an index (FTS database, `index.md`, `log.md` health line) for scripts, skills and people |
 | C3 | Custom instructions, kept current | `AGENTS.md` and stubs, memory tiers with stale flags (`okf_memory.py`), skills, the edit checker (`vault_guard.py`), system-file restore |
 | C4 | Productivity: tasks, goals, check-ins | The `Tasks` board, Goals and Traits notes, repeat cards, `okf_scorecard.py`, the thought filer (`okf_file_thoughts.py`), `okf_mind_review.py` |
 | C5 | Projects built from specs that come from goals | `templates/project` (with `docs/brief.md`), `new_project.py`, the `project_playbook`, `spec_and_verify` and `project_bootstrap` skills |
@@ -308,3 +308,32 @@ Rules every change must keep. Specs cite them by number; each should have a test
 - **Single writer:** two machines running the cron jobs on one synced vault are not coordinated.
 - **Script names** keep their `okf_` prefix for now.
 - **When search earns its place:** run 3's tasks rarely needed it. Overlapping notes and subjects with many synonyms are where vector search should help; test that with tasks written for it before telling agents to use the index again.
+
+## 10. What testing has taught us
+
+**The aim.** Better answers about the owner's own life and work, as fast and with as few tokens as possible, and with as little of the owner's time as possible (times the agent has to ask them). Every piece of Cairn should earn its place against that, measured on answers, not on how good a tool looks on its own. Full results: [`evaluation.md`](evaluation.md) and the run specs in [`specs/`](../specs/).
+
+### What we tried, and what it showed
+
+| Tried | Result | So |
+|---|---|---|
+| **More context from notes and productivity tools:** `now.md` (generated: active projects, inbox, coming up), working memory (facts that change over weeks, dated), the profile | Run 3: plain notes 13.2 of 26, the same notes plus these 19.0. Not-found misses 29 → 12, cost per correct answer $1.33 → $0.59, times asked 1.37 → 0.21 per correct | **The core of Cairn.** Context that holds the facts, kept current, beats context that points at them: lean opened working memory in nearly half its runs and often answered from it |
+| **A navigation system:** a routing table (task → notes to read), a search protocol, a full-text and vector index, a skill list at startup | Run 3: full 19.8 vs lean 19.0 (90% interval −1.0 to +2.8), no extra tasks right every time; 17% more tokens per run | **Cut from `AGENTS.md` (2026-12-20).** A ten-row "where knowledge lives" table and `grep` were enough. The index stays for the scripts and skills that use it |
+| **The AI keeping its own memory** (an export of Claude's memory, ~6,000 words, as `CLAUDE.md`) | Last in runs 1 and 2 (both leaked, but the same in each): more stale facts, about twice the asks, half the looking | A big memory the agent trusts goes stale quietly. Keep memory small, dated and checked against notes |
+| **Better search on its own test set:** ranking (bm25, titles 10×), vectors (hit@3 13 → 17 of 35), one row per section (not adopted) | Real gains on the search test; no clear gain in answers once agents could grep | A better tool isn't a better answer. Measure changes on answers |
+| **Upkeep fixes:** newer facts win with `was:` lines, check edits after writing, strip embedded images from the index (154 MB → 9.3 MB) | Run 3: 2 stale facts in 78 runs for lean and full, 4 for notes only | Cheap rules that keep notes trustworthy pay off more than reading machinery |
+
+### How to test it without fooling yourself
+
+- **Isolate the agent.** Claude Code loads `CLAUDE.md` and `.claude/` from every folder above where it runs. Copies inside the owner's home loaded the owner's global rules, which name the real vault, so runs 1 and 2 read the live vault in most runs and their setup comparisons are void. Run copies outside the home folder, refuse to start under any instruction file, turn auto-memory off, and keep every tool call so leaks can be counted.
+- **Write held-out tasks you never tuned on**, by someone (or an agent) that doesn't see the system. Run 1's gain vanished on its held-out tasks.
+- **Fix the verdict rule before the run** and don't change it after seeing results. New measures (such as times asked) go into the next run's rule.
+- **Keep the grader blind and narrow.** Showing it which files the agent opened lowered grades (16.0 → 13.5 on 30 regraded answers); that question is now asked separately, only for misses. The model grader and the owner agreed only 47% of the time, so trust differences between setups more than absolute scores.
+- **Run each task three times** and count tasks right every time, not only the average.
+- **Watch the harness itself:** usage-limit notices saved as answers, blocked tools, and copies pointed at live data all showed up as fake results before they were caught.
+
+### Still open
+
+- **When search earns its place:** overlapping notes and subjects with many synonyms. Test with tasks written for that before telling agents to use the index again.
+- **Which part of the context does the work:** run 3 can't separate the map table from the memory files. Usage points at memory.
+
