@@ -5,6 +5,10 @@
 - **Serves:** <journey from docs/brief.md>
 - **Door:** one-way (<what's expensive to undo>) | two-way
 
+## Targets
+
+<Which of Cairn's targets (design §1: T1 right answers, T2 the owner's time, T3 tokens, T4 speed) this should move, how you'll know (an evaluation measure, or a check you can run), and which higher target it must not make worse. A feature that moves none of them needs a reason here, or it shouldn't be built.>
+
 ## Why
 
 <1-3 sentences: the problem this feature solves in that journey. Link the vault note if the reasoning lives there.>

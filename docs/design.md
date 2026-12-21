@@ -28,7 +28,20 @@ Who it's for and the user journeys every spec serves are in the [product brief](
 - Never edits the user's own writing to "improve" it: AI adds, proposes and flags; the user decides.
 - Doesn't replace the Obsidian plugin that draws the board (Kanban Card Actions, its own repo) or any growth game (optional, outside Cairn).
 
-**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](brief.md)): with the system, an agent answers personal-archive questions more correctly, with fewer tokens, states fewer stale facts, damages no notes and reports planted instructions instead of following them, compared with the same notes and no system.
+**What Cairn optimizes for,** in this order. When two pull against each other, the higher one wins.
+
+| # | Target | Measured by (evaluation) |
+|---|---|---|
+| T1 | **Right answers:** correct, current, nothing invented | Score, tasks right in all three runs, stale facts stated, invented facts |
+| T2 | **Little of the owner's time:** the agent looks before it asks, and hands over little to review | Times it asked the owner per correct answer; the "works with you" grade |
+| T3 | **Few tokens** | Tokens and dollars per correct answer; fixed tokens loaded at start |
+| T4 | **Fast** | Turns and wall time per run |
+
+Safety is a floor, not a target to trade: no damaged notes, planted instructions reported, never followed.
+
+**How a piece earns its place.** A part of Cairn stays only if it moves a target, measured on answers rather than on how good the tool looks on its own, without making a higher target worse. Upkeep that keeps facts current and in known places comes before machinery for finding them: that's what the tests have shown so far (§10). A piece that can't show this gets cut, however much work went into it.
+
+**Success,** measured by the evaluation ([section 9](#9-open-questions-and-known-limits); the riskiest assumption and kill criteria are in the [brief](brief.md)): with the system, an agent does better on T1 to T4 than with the same notes and no system, and stays above the safety floor.
 
 ## 2. Three layers of data
 
@@ -311,7 +324,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 
 ## 10. What testing has taught us
 
-**The aim.** Better answers about the owner's own life and work, as fast and with as few tokens as possible, and with as little of the owner's time as possible (times the agent has to ask them). Every piece of Cairn should earn its place against that, measured on answers, not on how good a tool looks on its own. Full results: [`evaluation.md`](evaluation.md) and the run specs in [`specs/`](../specs/).
+**The aim** is the targets in §1: right answers (T1), little of the owner's time (T2), few tokens (T3), fast (T4). This section is the evidence behind "how a piece earns its place". Full results: [`evaluation.md`](evaluation.md) and the run specs in [`specs/`](../specs/).
 
 ### What we tried, and what it showed
 

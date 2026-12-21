@@ -10,10 +10,12 @@ People who keep a large personal knowledge base and work with AI agents get poor
 
 One system where the notes, the agent's instructions and the owner's tasks and goals stay current together, with the agent doing the upkeep and the owner making the decisions.
 
+What it optimizes for, in order: right answers, little of the owner's time, few tokens, speed (targets T1 to T4 in the [design doc](design.md#1-purpose-and-scope)). Every feature is judged by its effect on those, measured on answers.
+
 ## Journeys
 
 1. **Capture without deciding.** On the phone, a thought goes onto the board in seconds, labeled `Thought`. By that evening a proposed home in the wiki is on the card. One tap approves it, and the text lands there word for word.
-2. **Ask and get today's answer.** "What's on my plate?" or "What did I decide about X?" The agent boots from `AGENTS.md` and `now.md`, finds the note through the index in a few hundred tokens, gives the current answer, and says when a fact it used might be stale.
+2. **Ask and get today's answer.** "What's on my plate?" or "What did I decide about X?" The agent boots from `AGENTS.md` and `now.md`, answers from memory that holds the facts or finds the note with a quick, map-guided look, gives the current answer without asking anything it could have looked up, and says when a fact it used might be stale.
 3. **Monday, the week in numbers.** The Review Growth card is already on the board with each goal's numbers filled in from what the owner did anyway (journal entries, habits, commits). They pick one focus for the week. Nobody opens a goals spreadsheet.
 4. **From a goal to a project.** A goal needs something built. `new_project.py` makes a repo with a brief; the agent prototypes, writes a spec, then tests, then code. At the quarterly check-in the owner decides keep, change or kill.
 5. **Edits that can't do quiet damage.** The agent reorganizes a note; if it drops a paragraph or flattens a table, the edit checker stops it before the owner ever sees the damage.
