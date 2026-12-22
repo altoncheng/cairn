@@ -187,13 +187,30 @@ def daemon_sees_projects(c):
             raise StepFailed("now.md does not list %r:\n%s" % (line, now))
 
 
+def link_global(c):
+    """--link-global against a throwaway home folder (specs/global-rules.md): both links made."""
+    home = os.path.join(c.root, "home")
+    os.makedirs(home)
+    saved = c.env
+    c.env = dict(saved, HOME=home)
+    try:
+        c.repo("init.py", c.vault, "--link-global")
+    finally:
+        c.env = saved
+    source = os.path.realpath(os.path.join(c.vault, "AI", "global.md"))
+    for rel in ((".claude", "CLAUDE.md"), (".gemini", "GEMINI.md")):
+        target = os.path.join(home, *rel)
+        if not os.path.islink(target) or os.path.realpath(target) != source:
+            raise StepFailed("%s is not a link to %s" % (target, source))
+
+
 def guard_strict(c):
     c.installed("vault_guard.py")
 
 
 STEPS = [init, install, install_again, guard_baseline, daemon, daemon_again, filer,
          sync_tidy, wiki_lint, mind_review, search, git_and_hook, project_software, project_work,
-         daemon_sees_projects, guard_strict]
+         daemon_sees_projects, link_global, guard_strict]
 
 
 def run(steps=STEPS, root=None, log=print):

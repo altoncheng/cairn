@@ -53,6 +53,17 @@ The hooks `init` wrote are:
 
 If your vault already had `.claude/settings.json`, add them yourself. Accept an intended change with `python3 "<vault>/AI/Scripts/vault_guard.py" --accept "<vault-relative path>"`.
 
+### Global rules in every session (optional)
+
+`init` copies `AI/global.md`: a short rules file with your vault's path, what to read at the start of a session (`profile_light.md`, `now.md`), and the few rules that hold everywhere. To have Claude Code and Gemini CLI load it in every session, in any folder, link it into your home folder:
+
+```bash
+python3 cairn/init.py "<vault>" --link-global --dry-run   # see what it would do
+python3 cairn/init.py "<vault>" --link-global
+```
+
+It links `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` to the vault's file. If either already exists as your own file (or a link to one), it leaves it alone and prints what to add: for Claude Code an `@` import with spaces escaped, and for both a sentence telling the agent to read the file (Gemini CLI's imports can't reach a file outside its own folder). A link whose target is gone is replaced, and the message names where it pointed. If you move the vault, run `--link-global` again and edit the **Vault:** line at the top of `AI/global.md`; `--link-global` warns when that line names another place. On Windows it prints these steps instead of linking. It also prints a snippet for `~/.claude/settings.json` that lets sessions in other folders read the vault without asking; Cairn never edits that file, so merge it yourself. Edit the rules in the vault, never through the links. If you delete `AI/global.md`, it stays deleted; run `init.py` again to get the starter back.
+
 ### If the vault is a git repo
 
 Install the secret check as its pre-commit hook (after `install.py`, from the vault root):

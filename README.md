@@ -28,7 +28,7 @@ python3 cairn/init.py ~/Documents/MyVault
 python3 cairn/install.py ~/Documents/MyVault   # copies the scripts into the vault
 ```
 
-`init` copies in the starter notes (never overwriting anything), writes `AI/okf.config.json` in the vault, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Full walkthrough: [docs/setup.md](docs/setup.md).
+`init` copies in the starter notes (never overwriting anything), writes `AI/okf.config.json` in the vault, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Optionally, `init.py <vault> --link-global` makes Claude Code and Gemini CLI load the vault's global rules (`AI/global.md`) in every session, in any folder. Full walkthrough: [docs/setup.md](docs/setup.md).
 
 Then, in Obsidian, turn on the **Bases** core plugin and install **Kanban Card Actions** (search GitHub for `kanban-card-actions`), which draws the board and gives cards labels, archiving and repeats.
 

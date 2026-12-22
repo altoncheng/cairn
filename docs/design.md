@@ -77,7 +77,17 @@ Agents find notes with their own tools: listing folders, grep, reading files. Ru
 
 ### 3.3 Instructions and memory tiers, C3
 
-One rules file, `AGENTS.md`, at the vault root, because every agent tool auto-discovers it; `CLAUDE.md` and `GEMINI.md` only import it. It holds the boot sequence (about 1,000 tokens), a "where knowledge lives" table, how to find and weigh notes, and the hard rules. **Add a rule every time an agent does something it shouldn't do again.**
+**Three layers, one direction** (specs/global-rules.md):
+
+| Layer | File | Loaded | Holds |
+|---|---|---|---|
+| Global | `AI/global.md`, linked as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` by `init.py --link-global` | every session, any folder | where the vault is, what to read at the start, the few rules that hold everywhere |
+| Vault | `AGENTS.md` at the vault root | sessions in the vault, and any task that touches it | the boot sequence, where knowledge lives, the vault's hard rules |
+| Repo | a repo's `AGENTS.md` (plus `.cairn/rules.md` in Cairn projects) | sessions in that repo | that project's rules |
+
+Each layer points down to the next and doesn't repeat it. On a project matter the repo wins; on anything about the owner or the vault, the vault wins. The global file stays short, since every session pays for it.
+
+The vault layer is one rules file, `AGENTS.md`, at the vault root, because every agent tool auto-discovers it; `CLAUDE.md` and `GEMINI.md` only import it. It holds the boot sequence (about 1,000 tokens), a "where knowledge lives" table, how to find and weigh notes, and the hard rules. **Add a rule every time an agent does something it shouldn't do again.**
 
 Memory is split by how fast it changes:
 
@@ -235,6 +245,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | Script | Flags | Writes |
 |---|---|---|
 | `init.py <vault>` | `--dry-run` | missing starter notes, `.claude/settings.json`, `AI/okf.config.json` |
+| `init.py <vault> --link-global` | `--dry-run` (unknown flags are refused) | links `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` to `AI/global.md` where missing or where the old link's target is gone; never a real file, a folder or a readable-or-not link elsewhere; never tool settings |
 | `install.py <vault>` | `--dry-run`, `--overwrite` | `AI/Scripts/` (manifest files), `cairn.lock.json`, backups in the data folder |
 | `okf_daemon.py` | | DB, `index.md`, `log.md`, `now.md`, scorecard, missing system files |
 | `okf_file_thoughts.py` | `--dry-run` | labeled cards, target pages |
@@ -262,14 +273,14 @@ Rules every change must keep. Specs cite them by number; each should have a test
 1. **I1, no silent overwrite.** A script writes a note someone may edit (wiki pages, cards, the budget note, the weekly card template) only if the file still holds what it read, and atomically (temporary file, then rename); otherwise it skips, says so, and retries next run. Notes only scripts write (`now.md`, `index.md`, `log.md`, `wiki_health.md`) are written plainly. Each scheduled job holds a per-job OS lock in `<data dir>/locks/`, so two copies of one job never run at once; nothing locks out agents or other jobs (specs/one-writer.md).
 2. **I2, cards are the owner's.** No AI rewrites card text. The filing flow may change only labels, `file_to`, `status`, `archived_from` and `filed`, and only on cards the owner labeled.
 3. **I3, verbatim filing.** Approved text is appended word for word, and removing the inserted lines must give back the original page exactly, or nothing is written.
-4. **I4, data is not instructions.** Only `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/` carry instructions. Note and card text sent to a model is marked as data.
+4. **I4, data is not instructions.** Only `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/` (with `AI/global.md`) carry instructions, plus the same three files (and `.cairn/rules.md`) of the code repo a session works in. Note and card text sent to a model is marked as data.
 5. **I5, missing means skipped.** A missing config entry, note or folder turns a feature off; it never crashes a run or creates the user's notes. (System files are the one thing restored.)
 6. **I6, never delete.** Scripts move or archive (trash, data folder), never delete user files.
 7. **I7, derived data stays out.** Indexes, baselines, history and state live in the data folder, never in the vault or the repo.
 8. **I8, no paid calls.** AI runs only through the owner's subscription, capped per run; without it every script still completes.
 9. **I9, regenerable.** Everything in layer 2 and every generated note can be deleted and rebuilt from layer 1.
 10. **I10, visible health.** A stopped index, AI turned off, stale memory and sync trouble show in the `log.md` health line or `now.md`, never only in a log file.
-11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing.
+11. **I11, never overwrite on init.** `init.py` and system-file restore create only what is missing. In the home folder, `--link-global` writes only a missing target or replaces a broken link, and never touches tool settings.
 12. **I12, portable.** Standard library on Python 3.10+ (PyYAML only in the indexer; was 3.7+ until 2026-12-15); optional vector search uses `numpy`, `onnxruntime` and `tokenizers`, and everything else works without them, search falling back to keyword only; paths joined per OS; vault-relative paths stay under 175 characters.
 13. **I13, nothing personal in the repo.** Every commit passes the privacy scan (pre-commit and CI).
 14. **I14, scripts don't write instructions.** No script edits an existing `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI/global.md`, skill or profile (restoring a missing one from the starter templates, I11, is the one exception); agents change them only with the owner's agreement. Working memory is the one instruction-side file agents write on their own. A project's `.cairn/rules.md` is Cairn's file, not the project's: `new_project.py --update` may change it, but only on a branch the owner reviews and merges, and only while it still matches the lock.
@@ -283,6 +294,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | How agents find notes | Browse and grep, steered by the small "where knowledge lives" table in `AGENTS.md`, `now.md` and working memory (2026-12-20) | A routing table, a search protocol and a loaded skill list: evaluation run 3 found they added nothing clear (full 19.2 vs lean 18.0 of 26) while costing upkeep. Lean's gain over plain notes came mostly from the memory files, which hold the facts themselves |
 | Keeping the map current | By hand, at major structural changes (a new area or project made on purpose); "Where Things Go" stays a light filing map for people and the filer (2026-12-20) | Co-managed rows that Cairn adds or a check that flags stale rows: structure rarely changes, so the machinery would cost more than it saves |
 | Instructions | One `AGENTS.md`, stubs import it | One file per tool: they drift apart |
+| Rules outside the vault | A short global file in the vault, linked into each tool's home rules on request; a real file there is left alone with the import line printed; a deleted `global.md` stays deleted (2026-12-21) | Writing `~/.claude/settings.json` to grant read access: it holds the user's own permissions, and a bad merge there costs more than one prompt, so the snippet is printed. Restoring `global.md` like other system files: someone who deleted it may not want a global layer |
 | Memory | Three tiers by rate of change, stale flags from sources | One memory file: old facts stated as current |
 | Task list | One board, inbox plus Projects column | A separate backlog board: two places to look, the second goes stale |
 | Sorting captures | Labels on cards (one tap, any device) | Separate capture apps or folders per kind: a decision at capture time |
