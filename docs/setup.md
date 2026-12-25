@@ -99,6 +99,16 @@ Then `crontab -e` (on Windows, Task Scheduler):
 
 `init` prints these with your paths filled in. Every script that changes notes takes `--dry-run`.
 
+### Search for yourself (optional)
+
+Agents don't need the index (they browse from `AGENTS.md`, `now.md` and working memory), but you and your scripts can search it:
+
+```bash
+python3 "<vault>/AI/Scripts/okf_search.py" "vendor risk"
+```
+
+For matches whose wording differs from the note, you can add local vector search (no API; about 60 MB of libraries and a 90 MB model you download once): see [vectors.md](vectors.md). Without it, search is keyword only.
+
 ## 7. Make it yours
 
 1. `AI/Memory/profile_light.md`: who you are and how agents should talk to you.

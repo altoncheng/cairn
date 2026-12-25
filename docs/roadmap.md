@@ -34,7 +34,7 @@ Cairn is what the owner's own vault actually runs, so every daily use tests it.
 Other people can set it up without help.
 
 - Push the repo to GitHub, with the privacy scan's terms set as a secret.
-- The evaluation summary in the README.
+- ~~The evaluation summary in the README.~~ Done 2026-12-25, with the README rewritten for the lean setup (agents browse from the map, `now.md` and working memory; the index is for people and scripts).
 - A timed run-through of `docs/setup.md` by someone new. (queue 2)
 
 **Done when:** someone new reaches a working board, index and `now.md` in about 30 minutes. If they can't, setup gets fixed before anything else is added.
