@@ -1,5 +1,7 @@
 # Setup
 
+Do this on the **hub**: the one computer that stays on, runs the scheduled scripts and hosts your agent sessions ([what Cairn needs](../README.md#what-it-needs)). Other devices only need Obsidian and a synced copy of the vault; don't repeat these steps there.
+
 ## 1. Get the code
 
 ```bash
@@ -8,7 +10,7 @@ cd cairn
 python3 -m pip install pyyaml
 ```
 
-Python 3.10 or later. Only the indexer needs PyYAML; if cron uses a different Python than your shell, install it for that one too (on macOS, cron's `/usr/bin/python3` may be older than 3.10: point cron at a newer one).
+Install Python 3.13; 3.10 is the oldest that works, and it no longer gets security updates. Only the indexer needs PyYAML; if cron uses a different Python than your shell, install it for that one too (on macOS, cron's `/usr/bin/python3` may be older than 3.10: point cron at a newer one).
 
 ## 2. Set up a vault
 
@@ -88,7 +90,7 @@ Put the token it prints in `<vault>/AI/Scripts/.env` as `CLAUDE_CODE_OAUTH_TOKEN
 python3 "<vault>/AI/Scripts/okf_daemon.py"
 ```
 
-Then `crontab -e` (on Windows, Task Scheduler):
+Then `crontab -e` (on Windows, which is untested, Task Scheduler):
 
 ```
 0 */6 * * *  python3 "<vault>/AI/Scripts/okf_daemon.py"
@@ -96,6 +98,8 @@ Then `crontab -e` (on Windows, Task Scheduler):
 0 * * * *    python3 "<vault>/AI/Scripts/okf_sync_tidy.py"
 0 3 1 * *    python3 "<vault>/AI/Scripts/okf_wiki_lint.py"
 ```
+
+Cron doesn't run while the computer sleeps, and it doesn't make up missed runs, so keep the hub awake or expect `now.md` and filing to wait for the next run. If a second computer could ever run these jobs on the same synced vault, set `jobs_machine` in `AI/okf.config.json` to the hub's name: the jobs then exit at once anywhere else.
 
 `init` prints these with your paths filled in. Every script that changes notes takes `--dry-run`.
 

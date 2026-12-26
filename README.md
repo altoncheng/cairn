@@ -2,7 +2,7 @@
 
 An Obsidian vault your AI can run: knowledge, goals and tasks in one loop.
 
-Cairn is a set of plain notes, a few Python scripts and one rules file that turn a vault into something an AI agent (Claude Code, Gemini CLI, Cursor, any of them) can find its way around, keep tidy and help you act on. It is my own working system, generalized. Nothing here needs a server or a paid API.
+Cairn is a set of plain notes, a few Python scripts and one rules file that turn a vault into something an AI agent (Claude Code, Gemini CLI, Cursor, any of them) can find its way around, keep tidy and help you act on. It is my own working system, generalized. There is no hosted service and no paid API; it runs on [one computer you keep on](#what-it-needs).
 
 ## What it does
 
@@ -30,7 +30,16 @@ The memory files and map gave a clear gain, and it held on questions the system 
 
 ## Quick start
 
-Needs Python 3.10 or later, git, and [Obsidian](https://obsidian.md) 1.14 or later.
+### What it needs
+
+Cairn is for people comfortable with a terminal. In its current state it wants:
+
+- **One computer that stays on, the hub.** It holds the vault, runs the scheduled scripts (`crontab`) and hosts your agent sessions. Your phone and other computers only need Obsidian and a synced copy of the vault. A laptop works too, but scheduled jobs don't run while it sleeps, so `now.md` and filing wait for the next run.
+- **Claude Code on the hub, with a Claude subscription.** Any agent can read the notes and rules, but the automatic edit checker is a Claude Code hook, and AI descriptions and thought filing call Claude. The rest of the scripts run without it.
+- **macOS or Linux.** Windows is untested.
+- **Python 3.13** (3.10 is the oldest that works), git, and [Obsidian](https://obsidian.md) 1.14 or later.
+
+### Install
 
 ```bash
 git clone <this repository's URL> cairn

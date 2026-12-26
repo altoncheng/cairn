@@ -53,6 +53,7 @@ Improvements to the journeys people use most, each specced before it's built.
 
 ## Later or maybe
 
+- Make the always-on hub optional: when an agent session starts and `now.md` is stale, refresh it then. The schedule would only be needed for work between sessions, such as filing thoughts sent from the phone. Test how much it slows a session's start first.
 - Rename the `okf_*` scripts (everyone's scheduled jobs would change).
 - Optional tools for bulk wiki moves and cleaning up imported notes.
 - A growth game stays outside Cairn unless the brief changes.

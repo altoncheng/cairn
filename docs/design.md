@@ -334,11 +334,10 @@ Rules every change must keep. Specs cite them by number; each should have a test
 ## 9. Open questions and known limits
 
 - **Direction:** milestones and the questions that set direction are in the [roadmap](roadmap.md).
-- **Evaluation:** first run was one pass per task (full system 9/13, built-in memory 7, notes only 5); three runs per task and a public write-up (`docs/evaluation.md`) are still to do.
 - **Inbox sections and duplicate check** in wiki pages: proposed, not built.
 - **More scorecard sources** (a calendar, for exercise goals): not built.
 - **Windows:** paths and the data folder are handled, but the scripts have not been run on Windows; scheduling there is Task Scheduler and undocumented.
-- **Single writer:** two machines running the cron jobs on one synced vault are not coordinated.
+- **The hub has to stay on:** cron skips jobs while the computer sleeps. `jobs_machine` keeps a second machine from running them, but nothing takes over when the hub is off. Setup says so plainly for 0.1; the roadmap's "Later or maybe" holds the idea that would loosen it.
 - **Script names** keep their `okf_` prefix for now.
 - **When search earns its place:** run 3's tasks rarely needed it. Overlapping notes and subjects with many synonyms are where vector search should help; test that with tasks written for it before telling agents to use the index again.
 
