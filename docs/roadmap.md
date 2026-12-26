@@ -47,6 +47,8 @@ Improvements to the journeys people use most, each specced before it's built.
 - Inbox sections and a duplicate check for filing thoughts. (queue 5, journey 1)
 - A calendar as a scorecard source. (queue 6, journey 3)
 - Windows support, run and documented. (queue 7)
+- A weekly check-in the agent brings to the owner, and fewer repeating cards. (queue 24, journey 3)
+- A monthly review of Cairn by Cairn, from its own usage counts. (queue 25, journey 6)
 - ~~Safe writes with many writers on a synced vault. (queue 8, journey 5)~~ Done 2026-12-18.
 
 **Done when:** each item's spec is verified.
