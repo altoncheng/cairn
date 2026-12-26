@@ -1,6 +1,6 @@
 # Spec: Cairn reviews itself (queue 25)
 
-- **Status:** Draft
+- **Status:** Agreed 2026-12-26; the script waits for the first review by hand
 - **Date:** 2026-12-26
 - **Serves:** Journey 6 (instructions that keep up)
 - **Door:** one-way once the script ships (a new note, a new history file, a new flag); the hand-run first review is two-way
@@ -79,6 +79,10 @@ Settled after the first review by hand; these hold whatever it finds.
 | `now.md` line | `tests/test_self_review.py::NowLine` |
 | skill rules | `tests/test_self_review.py::Skill` |
 
+## Decisions
+
+- **Session logs** (the owner, 2026-12-26): the review may count what agents open from Claude Code's session logs, as an opt-in setting that is off by default. It reads only tool names and paths inside `AI/`, and keeps only counts.
+
 ## Open questions
 
-- **May the review count what agents actually open?** Claude Code keeps session logs on this computer. Counting which skills and Cairn files get opened is the best evidence of what's used, but those logs hold whole conversations. Recommendation: allow it as an opt-in setting, off by default for everyone else; the script would read only tool names and paths inside `AI/`, and keep only counts.
+- None before the first review by hand.

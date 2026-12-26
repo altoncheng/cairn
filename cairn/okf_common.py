@@ -71,6 +71,7 @@ DEFAULTS = {
     },
     "scorecard": {
         "template": "",                     # the weekly card's repeat template; "" = board dir/Repeats/Review Growth.md
+        "quarterly": "",                    # the quarterly card's template; "" = board dir/Repeats/Quarterly check-in.md
         "repos": [],                        # git repos counted for releases and commit weeks
         "measures": [                       # see okf_scorecard.py for the sources
             {"goal": "Mind", "label": "Journal entries, last 7 days", "source": "journal",

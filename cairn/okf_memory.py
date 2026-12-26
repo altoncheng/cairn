@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 
+import okf_check_in
 from okf_common import VAULT_PATH, DATA_DIR, extract_frontmatter, cfg, rel
 
 MEMORY_DIR = rel(cfg("memory_dir"))
@@ -520,11 +521,15 @@ def build_now(vault=VAULT_PATH, today=None, stale=None, now=None, sync=None, hea
                          + (" …and %d more" % (len(twins) - 5) if len(twins) > 5 else ""))
         return lines
 
-    # Shrink the lists until the body fits the cap. Sync, memory health, Coming up, Traits and
+    def check_in_lines():
+        line = okf_check_in.due_line(vault, today)
+        return [okf_check_in.NOW_HEADING, line] if line else []
+
+    # Shrink the lists until the body fits the cap. Sync, check-in, memory health, Coming up, Traits and
     # Projects (at most 9 lines) are never cut.
     for n_proj, n_next, n_recent in ((5, 10, 10), (3, 6, 6), (2, 4, 3), (0, 2, 0)):
         body = []
-        for part in (sync_lines(), memory_lines(), upcoming_lines(), practice_lines(), pointer_lines(), project_lines(n_proj), next_lines(n_next), life_lines(n_recent)):
+        for part in (sync_lines(), check_in_lines(), memory_lines(), upcoming_lines(), practice_lines(), pointer_lines(), project_lines(n_proj), next_lines(n_next), life_lines(n_recent)):
             if part:
                 body += part + [""]
         text = "\n".join(body)

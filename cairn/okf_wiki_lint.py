@@ -2,8 +2,7 @@
 
 Run by cron on the 1st of each month (`--dry-run` prints and writes nothing). It writes
 `AI/Memory/wiki_health.md` (generated, don't edit) and `<data dir>/wiki_health.json`,
-whose counts okf_memory puts in now.md. The monthly "Wiki health check" repeat card on
-the task board points you at the report.
+whose counts okf_memory puts in now.md, where the weekly check-in picks up a problem.
 
 Checks, over the notes in Wiki/ (Kanban card folders excluded):
   Broken links   [[Folder/Target]] with a path that matches no file: usually a note

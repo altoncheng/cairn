@@ -11,7 +11,7 @@ Cairn is a set of plain notes, a few Python scripts and one rules file that turn
 | **1. A home for everything** | A folder layout ([PARA](docs/method.md#the-layout) wiki, plus `Active/` for capture and `AI/` for rules) and a "Where Things Go" map, so you and the agent file things the same way |
 | **2. The AI can find its way** | Agents browse and grep, steered by three small files: a "where knowledge lives" table in `AGENTS.md`, `now.md` (what's active right now, about 400 tokens, rebuilt by `okf_daemon.py`) and working memory (dated facts, flagged when their sources change). No routing table or search index for agents: [testing](#does-it-help) found they added nothing clear. The indexer still keeps a full-text index and `index.md` for you and the thought filer |
 | **3. Instructions that stay current** | One `AGENTS.md` every agent reads first, memory in tiers by how fast it changes, with stale sections flagged on every run, and an edit checker that stops an agent when it damages a note |
-| **4. Tasks, goals and check-ins** | A Bases kanban board, a goals note with numeric targets, and a weekly card that rebuilds its own scorecard from what you already do (journal entries, habit cards, commits, releases). Monthly and quarterly check-in cards too |
+| **4. Tasks, goals and check-ins** | A Bases kanban board, a goals note with numeric targets, and a weekly card that rebuilds its own scorecard from what you already do (journal entries, habit cards, commits, releases). Your agent offers a short weekly check-in on it in chat, and a quarterly card asks the bigger questions |
 | **5. Projects built from specs** | A playbook that scales with the work (questions and small fixes skip it; big or hard-to-undo builds get a brief, a prototype, specs, tests and a keep-or-kill check), project templates for software (core engineering principles and Cairn's checks in CI from the first commit; the stack is the project's choice) and for other work (an animation, a business plan: drafts, a rubric and fresh-context reviews), shared rules each project keeps in step with Cairn, and active projects shown in the daily snapshot |
 
 The loop: capture anything on the board from your phone → the scripts propose homes for thoughts → the wiki gets distilled → goals and traits show up on the weekly card → projects get specs → the agent finds its way through `now.md`, working memory and the map.
@@ -60,6 +60,7 @@ cairn/                 the scripts (one job each; see each file's docstring)
   okf_daemon.py        indexer: FTS index, index.md, log.md, now.md, the weekly card
   okf_memory.py        now.md and the stale-memory checks
   okf_scorecard.py     the weekly Review Growth card's numbers
+  okf_check_in.py      records the weekly check-in your agent offers in chat
   vault_guard.py       edit checker (and the Claude Code hook)
   okf_file_thoughts.py Thought cards: AI proposes a home, you approve, it files
   okf_wiki_lint.py     monthly wiki health report

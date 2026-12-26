@@ -15,4 +15,4 @@ Load the one skill that matches the task. Each skill is a Markdown file in this 
 | `spec_and_verify` | Anything with real stakes: agree acceptance criteria first, then check the result in a fresh context |
 | `organize_next_action_notes` | Thoughts (not tasks) piled up in the inbox and need filing |
 | `project_bootstrap` | Starting a new coding project, or where its specs, tests and code live |
-| `weekly_review` | The weekly Review Growth card, or "how am I doing" |
+| `weekly_review` | `now.md` says a weekly check-in is due, or "how am I doing" |

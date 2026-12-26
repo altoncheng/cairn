@@ -164,8 +164,7 @@ class Init(unittest.TestCase):
         with open(os.path.join(self.vault, "Active", "Journal.md")) as fh:
             self.assertIn("## 11/17/2027", fh.read())
         reps = os.path.join(self.vault, "Active", "Tasks", "Repeats")
-        for name, start in (("Review Growth", "2027-11-22"), ("Distill thoughts", "2027-11-21"),
-                            ("Wiki health check", "2027-12-01"), ("Quarterly check-in", "2028-01-01")):
+        for name, start in (("Review Growth", "2027-11-22"), ("Quarterly check-in", "2028-01-01")):
             with open(os.path.join(reps, name + ".md")) as fh:
                 self.assertIn("repeat_start: " + start, fh.read(), name)
         for dp, dn, fn in os.walk(self.vault):

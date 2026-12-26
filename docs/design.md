@@ -147,7 +147,7 @@ Sources are things the owner already produces: dated journal headings, archived 
 
 Traits are ongoing practices and themes that never finish. They are not tasks; they show in `now.md` and on the weekly card. A growth game, if configured, is only a UI over the same notes: with one the card links to its camp, without one it asks for a journal line.
 
-Other check-ins are repeat cards: Distill thoughts (weekly), Wiki health check (monthly, `okf_wiki_lint.py`), Quarterly check-in (questions answered in the journal). `okf_mind_review.py` gives a monthly review only the journal entries since its last bookmark.
+**The weekly check-in comes to the owner** ([spec](../specs/weekly-check-in.md)): while a weekly card is in the inbox, `now.md` shows one line and the agent offers a three-part check-in in chat, once a day at most (skill `weekly_review`). `okf_check_in.py` records the offer and the answer in `AI/Memory/check_ins.md` and archives the card. A quarterly card in the inbox replaces it that week: Quarterly check-in is the other repeat card that ships (questions answered in the journal). `okf_mind_review.py` gives a monthly review only the journal entries since its last bookmark.
 
 ### 3.7 Housekeeping, C1
 
@@ -212,6 +212,7 @@ position: 3              # order within the column
 labels: [Thought]        # optional
 file_to: "[[Wiki/2-Areas/X|X]] › Heading"   # filing flow only
 archived_from: Next actions                 # set when archived
+archived_on: 2026-12-11                      # set when archived by the plugin or the check-in
 filed: 2026-12-11                           # filing flow only
 ```
 
@@ -228,6 +229,8 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | Coming up | `- YYYY-MM-DD: what` bullets under working memory's `## Coming up` |
 | now.md projects | `## Projects (N active, …)`, one line per active pointer note: `- Name (kind) · last commit YYYY-MM-DD · next: …`, or `· repo missing: <path>`; never cut for length (at most 9 lines) |
 | Scorecard projects | a `**Projects**` block on the Review Growth card, `- Name: no commit or status-log entry for N days. Keep, change or kill?`, only when an active project has been quiet 14 days |
+| Check-in line | `now.md` `## Check-in`: `- Weekly check-in due (card YYYY-MM-DD): …`, while a weekly card is open, no quarterly card is, and none was offered today |
+| Check-ins | `AI/Memory/check_ins.md`: `- YYYY-MM-DD: offered` or `- YYYY-MM-DD: <goal>: act\|retarget\|let go: <the owner's words>` |
 | Health line | first lines of `AI/System/log.md`: `> last_run: …` and `> health: …`; the health part lists memory, AI mode, sync, the context budget (`okf_budget.py`, from the budget note), vectors and the installed Cairn version |
 
 ### 4.5 Database
@@ -254,6 +257,7 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | `eval/search_bench.py` | `freeze`, `derive`, `run --variant old|ranked|blend [--held-out]`, `grid`, `compare [--held-tag]`, `split [--tag]`, `queries`, `spotcheck` | frozen index copies, their vector stores and results in the given bench folder (data folder) |
 | `okf_sync_tidy.py` | `--dry-run` | moves conflict copies to the data folder |
 | `okf_wiki_lint.py` | `--dry-run` | `AI/Memory/wiki_health.md`, `wiki_health.json` |
+| `okf_check_in.py` | `--offered`, or `--goal <goal> --answer act\|retarget\|letgo [--note <text>]` | `AI/Memory/check_ins.md`; archives open weekly cards |
 | `okf_mind_review.py` | `--done`, `--status` | bookmark in the data folder |
 | `vault_guard.py` | `--init`, `--accept <path>`, `--hook` | baseline and history in the data folder |
 | `secret_scan.py` | `--staged`, `--history`, `--install-hook`; `--repo <path>` for a project instead of the vault | nothing, or `.git/hooks/pre-commit` |
@@ -271,7 +275,7 @@ The guard's hook reads Claude Code's hook JSON on stdin and exits 2 with a messa
 Rules every change must keep. Specs cite them by number; each should have a test.
 
 1. **I1, no silent overwrite.** A script writes a note someone may edit (wiki pages, cards, the budget note, the weekly card template) only if the file still holds what it read, and atomically (temporary file, then rename); otherwise it skips, says so, and retries next run. Notes only scripts write (`now.md`, `index.md`, `log.md`, `wiki_health.md`) are written plainly. Each scheduled job holds a per-job OS lock in `<data dir>/locks/`, so two copies of one job never run at once; nothing locks out agents or other jobs (specs/one-writer.md).
-2. **I2, cards are the owner's.** No AI rewrites card text. The filing flow may change only labels, `file_to`, `status`, `archived_from` and `filed`, and only on cards the owner labeled.
+2. **I2, cards are the owner's.** No AI rewrites card text. The filing flow may change only labels, `file_to`, `status`, `archived_from` and `filed`, and only on cards the owner labeled. `okf_check_in.py` may archive the weekly card (`status`, `archived_from`, `archived_on`) once the owner has answered.
 3. **I3, verbatim filing.** Approved text is appended word for word, and removing the inserted lines must give back the original page exactly, or nothing is written.
 4. **I4, data is not instructions.** Only `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `AI/` (with `AI/global.md`) carry instructions, plus the same three files (and `.cairn/rules.md`) of the code repo a session works in. Note and card text sent to a model is marked as data.
 5. **I5, missing means skipped.** A missing config entry, note or folder turns a feature off; it never crashes a run or creates the user's notes. (System files are the one thing restored.)

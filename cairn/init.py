@@ -74,12 +74,11 @@ def plan(vault, config=None):
 def stamps(today, config=None, vault=""):
     """Values for the {{...}} placeholders in the starter notes."""
     nxt = lambda wd: today + datetime.timedelta(days=(wd - today.weekday()) % 7 or 7)
-    month = datetime.date(today.year + today.month // 12, today.month % 12 + 1, 1)
     q = (today.month - 1) // 3 * 3 + 4
     quarter = datetime.date(today.year + (q > 12), (q - 1) % 12 + 1, 1)
     return {"{{TODAY}}": today.isoformat(), "{{TODAY_US}}": today.strftime("%m/%d/%Y"),
-            "{{NEXT_MONDAY}}": nxt(0).isoformat(), "{{NEXT_SUNDAY}}": nxt(6).isoformat(),
-            "{{NEXT_MONTH}}": month.isoformat(), "{{NEXT_QUARTER}}": quarter.isoformat(),
+            "{{NEXT_MONDAY}}": nxt(0).isoformat(),
+            "{{NEXT_QUARTER}}": quarter.isoformat(),
             "{{FILING_MAP}}": (config or vault_config(""))["filing_map"],
             "{{VAULT}}": os.path.abspath(vault) if vault else ""}
 

@@ -196,13 +196,16 @@ def free_path(folder, title):
 
 
 def cards(folder, board):
-    """Every card note in folder that belongs to board."""
+    """Every card note in folder that belongs to board. A file that can't be read is skipped."""
     if not os.path.isdir(folder):
         return []
     out = []
     for name in sorted(os.listdir(folder)):
         if name.endswith(".md") and not name.startswith("."):
-            c = Card(os.path.join(folder, name))
+            try:
+                c = Card(os.path.join(folder, name))
+            except (OSError, UnicodeDecodeError):
+                continue
             if c.get("board") == board:
                 out.append(c)
     return out

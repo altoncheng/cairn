@@ -37,6 +37,8 @@ When the indexer runs from a checkout it also restores any missing system file (
 2. Install **Kanban Card Actions** (search GitHub for `kanban-card-actions`; its README lists the install options). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
 3. Open `Active/Tasks.base`.
 
+To stop a repeat card, move its template from `Active/Tasks/Repeats/` into a `Stopped/` folder there.
+
 ## 4. The edit checker
 
 ```bash

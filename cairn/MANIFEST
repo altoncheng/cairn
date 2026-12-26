@@ -10,6 +10,7 @@ okf_embed.py
 okf_vectors.py
 okf_file_thoughts.py
 okf_scorecard.py
+okf_check_in.py
 okf_mind_review.py
 okf_sync_tidy.py
 okf_wiki_lint.py
