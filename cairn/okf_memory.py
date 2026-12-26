@@ -219,7 +219,7 @@ def last_commit(repo):
     if not os.path.isdir(path):
         return ""
     try:
-        out = subprocess.run(["git", "-C", path, "log", "-1", "--format=%cs %s"],
+        out = subprocess.run(["git", "-C", path, "log", "-1", "--date=short", "--format=%cd %s"],
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              universal_newlines=True, timeout=10)
     except (OSError, subprocess.SubprocessError):

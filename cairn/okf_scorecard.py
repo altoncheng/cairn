@@ -161,7 +161,8 @@ def builds(today, repo_list=None):
         for day in _git(repo, "for-each-ref", "refs/tags", "--format=%(creatordate:short)"):
             if start.isoformat() <= day <= today.isoformat():
                 releases += 1
-        for day in _git(repo, "log", "--all", "--since=%s" % start.isoformat(), "--format=%cs"):
+        for day in _git(repo, "log", "--all", "--since=%s" % start.isoformat(),
+                        "--date=short", "--format=%cd"):
             try:
                 d = datetime.datetime.strptime(day, "%Y-%m-%d").date()
             except ValueError:

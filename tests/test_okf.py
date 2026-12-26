@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cairn")
 sys.path.insert(0, SCRIPTS)
@@ -850,6 +851,18 @@ class Scorecard(Sandbox):
         git("tag", "-a", "1.0", "-m", "1.0", date="2026-12-02T12:00:00")
         git("commit", "-q", "--allow-empty", "-m", "c", date="2026-12-10T12:00:00")
         self.assertEqual(self.s.builds(self.today, [repo]), (1, 2))
+        # git before 2.25 (macOS's own, which cron finds first) prints "%cs" unexpanded
+        old = os.path.join(self.root, "oldgit")
+        os.makedirs(old)
+        with open(os.path.join(old, "git"), "w") as fh:
+            fh.write('#!/bin/sh\ncase "$*" in *%%cs*) echo "%%cs"; exit 0;; esac\nexec "%s" "$@"\n' % shutil.which("git"))
+        os.chmod(os.path.join(old, "git"), 0o755)
+        import okf_memory
+        real_log = okf_memory.last_commit(repo)
+        with unittest.mock.patch.dict(os.environ, {"PATH": old + os.pathsep + os.environ["PATH"]}):
+            self.assertEqual(self.s.builds(self.today, [repo]), (1, 2))
+            self.assertEqual(okf_memory.last_commit(repo), real_log)
+            self.assertRegex(real_log, r"^\d{4}-\d\d-\d\d ")
 
     def test_card_template_body_is_rewritten_and_frontmatter_kept(self):
         fm = "---\nrepeat_board: Tasks\nrepeat: weekly on Mon\n---\n"
