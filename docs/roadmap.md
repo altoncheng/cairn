@@ -33,13 +33,13 @@ Cairn is what the owner's own vault actually runs, so every daily use tests it.
 
 Other people can set it up without help.
 
-- Publish to GitHub, with the privacy scan's terms set as a secret.
+- ~~Publish to GitHub, with the privacy scan's terms set as a secret. (queue 11)~~ Done 2026-12-26.
 - ~~Settle the license.~~ Apache 2.0, chosen by the owner 2026-12-26 so that credit travels with copies. Past commits get the same license as the current files.
-- Publish from a cleaned history, as a new GitHub repo. The full-history privacy review (2026-12-26) found no secrets, private addresses or note text, and a few private names and one personal detail; the current files are reworded, and the old wording is removed from past commits at release. A new repo, because the private one's pull requests keep pointing at old commits. Commit ids change, so ids quoted in the docs are updated or dropped then.
+- ~~Publish from a cleaned history, as a new GitHub repo.~~ Done 2026-12-26. The full-history privacy review (2026-12-26) found no secrets, private addresses or note text, and a few private names and one personal detail; the current files are reworded, and the old wording is removed from past commits at release. A new repo, because the private one's pull requests keep pointing at old commits. Commit ids change, so ids quoted in the docs are updated or dropped then.
 - ~~The evaluation summary in the README.~~ Done 2026-12-25, with the README rewritten for the lean setup (agents browse from the map, `now.md` and working memory; the index is for people and scripts).
 - ~~A timed run-through of `docs/setup.md` by someone new. (queue 2)~~ Waived by the owner 2026-12-26: people who try it can report problems or send fixes ([CONTRIBUTING.md](../CONTRIBUTING.md)). The automated fresh-setup check still runs on every push.
 
-**Done when:** the public repo is up with its checks passing. The aim stays that someone new reaches a working board, index and `now.md` in about 30 minutes; setup problems people report come before new features.
+**Done when:** the public repo is up with its checks passing. **Milestone 3 is done (2026-12-26).** The aim stays that someone new reaches a working board, index and `now.md` in about 30 minutes; setup problems people report come before new features.
 
 ## Milestone 4: A better daily loop
 
@@ -49,7 +49,6 @@ Improvements to the journeys people use most, each specced before it's built.
 - A calendar as a scorecard source. (queue 6, journey 3)
 - Windows support, run and documented. (queue 7)
 - A weekly check-in the agent brings to the owner, and fewer repeating cards. (queue 24, journey 3)
-- A monthly review of Cairn by Cairn, from its own usage counts. (queue 25, journey 6)
 - ~~Safe writes with many writers on a synced vault. (queue 8, journey 5)~~ Done 2026-12-18.
 
 **Done when:** each item's spec is verified.

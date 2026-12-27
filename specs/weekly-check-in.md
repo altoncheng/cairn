@@ -31,7 +31,7 @@ It is offered at the end of an answer, never before the owner's own request and 
 
 **5. Two cards go.** The starter vault drops:
 - *Distill thoughts:* people clear Next actions anyway, and the thought filer handles anything labeled `Thought`.
-- *Wiki health check:* the monthly report still runs and feeds [`self-review.md`](self-review.md).
+- *Wiki health check:* the monthly report still runs.
 
 Existing vaults keep their cards; `docs/setup.md` says how to stop one. In the owner's vault both are moved to `Repeats/Stopped/`, and open copies are archived.
 
