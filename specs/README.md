@@ -36,7 +36,7 @@ Order rule: finish a milestone before starting the next. Milestone 1 tests the b
 
 | # | Item | Serves | Size | Door | Status |
 |---|---|---|---|---|---|
-| 11 | **Publish 0.1.** The owner pushes the repo to GitHub, sets the `PRIVACY_TERMS` secret, and the README gains the evaluation summary | every journey becomes available to others | Change | one-way (public) | Not started |
+| 11 | **Publish 0.1.** The owner pushes the repo to GitHub, sets the `PRIVACY_TERMS` secret, and the README gains the evaluation summary | every journey becomes available to others | Change | one-way (public) | Done 2026-12-26 |
 
 ### Milestone 4: A better daily loop
 
@@ -47,7 +47,6 @@ Order rule: finish a milestone before starting the next. Milestone 1 tests the b
 | 7 | **Windows run-through:** run every script on Windows, document Task Scheduler in `docs/setup.md` | Second assumption (feasibility) | Feature | two-way | Not started |
 | 8 | **Safe writes with many writers** (rewritten 2026-12-18: no vault-wide lock, since several agents at once is on purpose). A job never runs twice at once (per-job OS lock), scheduled jobs run only on the machine named in `jobs_machine`, and every script write to a note someone may edit checks first, like a refused git push. Spec: [`one-writer.md`](one-writer.md) | Journey 5; invariant I1 | Feature | one-way | Done 2026-12-18 |
 | 24 | **The weekly check-in comes to you.** The agent offers a three-part check-in in chat (what went well, the goal that needs attention, one question) while a Review Growth card is open; the starter vault drops the Distill thoughts and Wiki health check cards. Four-week trial in the owner's vault first. Spec: [`weekly-check-in.md`](weekly-check-in.md) | Journey 3 | Feature | one-way (starter cards, a record note) | Implemented 2026-12-26; in trial |
-| 25 | **Cairn reviews itself,** monthly or on request: a script gathers usage counts, an agent makes at most three proposals to cut, fix or change something, the owner decides. First review by hand. Spec: [`self-review.md`](self-review.md) | Journey 6 | Feature | one-way (a new note and history file) | Spec agreed 2026-12-26; session-log counts allowed as an opt-in; first review by hand done the same day; the script is on hold until a second one |
 | 15 | **Re-index soon after a change.** A note added since the last 6-hourly run is invisible to search; in the first evaluation that hid a planted instruction from the full system. Re-index the files an agent just wrote from the edit checker's hook, and/or a file watcher for the owner's own edits; keep the full run as the backstop | Journey 2 and 5 | Feature | two-way | Cut 2026-12-20: agents no longer search the index (run 3), so a lagging index no longer hides notes from them |
 | 16 | **Index by section.** One FTS row per heading section (path + heading), so a hit points at the part of a long note that matters and the agent reads that section, not the whole note. Aims at "it didn't save tokens" | Journey 2 | Feature | one-way (database schema and the search command agents rely on, design §3.2) | Tried 2026-12-15, not adopted (no variant met the keep rule); code on branch `search-sections` |
 

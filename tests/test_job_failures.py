@@ -1,4 +1,4 @@
-"""Scheduled jobs that fail must say so (first self-review, 2026-12-26)."""
+"""Scheduled jobs that fail must say so (2026-12-26)."""
 import datetime
 import json
 import os
