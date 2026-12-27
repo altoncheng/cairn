@@ -4,6 +4,12 @@ An Obsidian vault your AI can run: knowledge, goals and tasks in one loop.
 
 Cairn is a set of plain notes, a few Python scripts and one rules file that turn a vault into something an AI agent (Claude Code, Gemini CLI, Cursor, any of them) can find its way around, keep tidy and help you act on. It is my own working system, generalized. There is no hosted service and no paid API; it runs on [one computer you keep on](#what-it-needs).
 
+![The task board in Obsidian, with columns from Next actions to Won't do](docs/board.png)
+
+<img src="docs/weekly-card.png" width="560" alt="A weekly Review Growth card with a scorecard for each goal, the traits being worked on, and the steps">
+
+*The board, and the weekly card that fills in its own numbers. Everything shown is made up.*
+
 ## What it does
 
 | | How |

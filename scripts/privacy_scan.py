@@ -14,8 +14,14 @@ Two kinds of checks:
      the PRIVACY_TERMS environment variable (newline-separated; set it as a CI secret).
      Matching is case-insensitive and on word boundaries.
 
+It can't read inside a binary file (an image, say), so it blocks them all, except the exact
+files listed in `.privacy-reviewed`: one `<sha256>  <path>` per line (the output of
+`shasum -a 256 <path>`), added only after a person has looked at the file. Any change to
+the file blocks it again.
+
 Exits 1 and prints file:line for every hit. Standard library only.
 """
+import hashlib
 import os
 import re
 import subprocess
@@ -49,6 +55,21 @@ def personal_terms():
     return [(t, re.compile(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])", re.I)) for t in terms]
 
 
+def reviewed_binaries():
+    """(sha256, path) of each binary file a person has checked by eye."""
+    path = os.path.join(ROOT, ".privacy-reviewed")
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        rows = [line.split(None, 1) for line in f if line.strip() and not line.startswith("#")]
+    return {(row[0].lower(), row[1].strip()) for row in rows if len(row) == 2}
+
+
+def sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def git_files(args):
     out = subprocess.run(["git", "-C", ROOT] + args, capture_output=True, text=True, check=True).stdout
     return [f for f in out.split("\0") if f]
@@ -56,6 +77,7 @@ def git_files(args):
 
 def scan(paths):
     terms = personal_terms()
+    reviewed = reviewed_binaries()
     hits = []
     for rel in paths:
         path = os.path.join(ROOT, rel)
@@ -65,8 +87,9 @@ def scan(paths):
             with open(path, encoding="utf-8") as f:
                 lines = f.read().splitlines()
         except UnicodeDecodeError:
-            hits.append((rel, 0, "binary file: read it by hand before allowing it"))
-            continue
+            lines = []
+            if (sha256(path), rel.replace(os.sep, "/")) not in reviewed:
+                hits.append((rel, 0, "binary file: check it by eye, then list it in .privacy-reviewed"))
         for kind, rx in [(k, r) for k, r in PATTERNS] + [("personal term", r) for _, r in terms]:
             for i, line in enumerate(lines, 1):
                 if rx.search(line):
