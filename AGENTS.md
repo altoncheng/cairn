@@ -37,7 +37,7 @@ Two-way doors (iterate freely): docs wording, report and `now.md` layout, intern
 
 1. A spec in `specs/` from `specs/_TEMPLATE.md`. It names the journey it serves (from `docs/brief.md`), its door, the contracts and invariants it touches, and acceptance criteria as `WHEN … THE SYSTEM SHALL …`.
 2. Each criterion becomes a failing test in `tests/test_okf.py` before code.
-3. Code until the tests pass on Python 3.7 and current Python: `python3 -m unittest discover -s tests`.
+3. Code until the tests pass on Python 3.10 and 3.13: `python3 -m unittest discover -s tests`.
 4. **Spec sync:** a change to a format, a decision or an invariant updates `docs/design.md` in the same commit; a new user-facing behavior updates `README.md` or `docs/setup.md`.
 5. Review in a fresh context against the spec (a second model for one-way doors), then mark the spec Verified and move it to Done in `specs/README.md`.
 
@@ -45,7 +45,7 @@ Two-way doors (iterate freely): docs wording, report and `now.md` layout, intern
 
 - **Nothing personal, ever.** No names, home paths, emails, employers or vault content in code, tests, templates or docs. The pre-commit hook and CI run `scripts/privacy_scan.py`; never skip or weaken it, and never edit `.privacy-terms`.
 - **Default-deny `.gitignore`.** A new kind of file is published only when it's added to the allow list on purpose.
-- **Standard library only, Python 3.7+** (PyYAML only in the indexer). Cron runs a bare system Python.
+- **Standard library only, Python 3.10+** (PyYAML only in the indexer). Cron runs a bare system Python.
 - **Keep the invariants** in `docs/design.md` §5. Breaking one needs a design change first, agreed with the owner.
 - **Missing means skipped:** every new config key gets a default in `DEFAULTS` (`cairn/okf_common.py`) and turns its feature off when absent.
 - **No paid API calls.** AI goes through `okf_common.ask_claude` on the user's subscription.

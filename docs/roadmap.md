@@ -34,11 +34,12 @@ Cairn is what the owner's own vault actually runs, so every daily use tests it.
 Other people can set it up without help.
 
 - Publish to GitHub, with the privacy scan's terms set as a secret.
+- Settle the license before publishing: the owner is choosing one (2026-12-26). Past commits get the same license as the current files.
 - Publish from a cleaned history, as a new GitHub repo. The full-history privacy review (2026-12-26) found no secrets, private addresses or note text, and a few private names and one personal detail; the current files are reworded, and the old wording is removed from past commits at release. A new repo, because the private one's pull requests keep pointing at old commits. Commit ids change, so ids quoted in the docs are updated or dropped then.
 - ~~The evaluation summary in the README.~~ Done 2026-12-25, with the README rewritten for the lean setup (agents browse from the map, `now.md` and working memory; the index is for people and scripts).
-- A timed run-through of `docs/setup.md` by someone new. (queue 2)
+- ~~A timed run-through of `docs/setup.md` by someone new. (queue 2)~~ Waived by the owner 2026-12-26: people who try it can report problems or send fixes ([CONTRIBUTING.md](../CONTRIBUTING.md)). The automated fresh-setup check still runs on every push.
 
-**Done when:** someone new reaches a working board, index and `now.md` in about 30 minutes. If they can't, setup gets fixed before anything else is added.
+**Done when:** the public repo is up with its checks passing. The aim stays that someone new reaches a working board, index and `now.md` in about 30 minutes; setup problems people report come before new features.
 
 ## Milestone 4: A better daily loop
 
@@ -64,4 +65,4 @@ Improvements to the journeys people use most, each specced before it's built.
 
 - **AI descriptions in the public version:** ship them (they need a Claude subscription and `claude setup-token`), or keep the public version mechanical and make AI optional? Decide after Milestone 1 shows how much they matter.
 - **Which parts survive the evaluation:** run 3 answered part of this: the memory tiers earn their place and the index, for agents, doesn't. The edit checker and the scorecard haven't been tested on their own.
-- **How much setup is too much:** the Obsidian plugin, scheduled jobs and the Claude Code hook are three separate steps. Milestone 3's run-through decides whether any of them should go.
+- **How much setup is too much:** the Obsidian plugin, scheduled jobs and the Claude Code hook are three separate steps. The setup problems people report decide whether any of them should go.

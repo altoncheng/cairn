@@ -102,7 +102,7 @@ Everything about your vault lives in `okf.config.json`: folder paths, the board'
 
 ## Status
 
-Working and in daily use, newly generalized, and [tested against plain notes](docs/evaluation.md). Expect rough edges in the setup path. Issues welcome.
+Working and in daily use, newly generalized, and [tested against plain notes](docs/evaluation.md). Expect rough edges in the setup path. Bug reports and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
