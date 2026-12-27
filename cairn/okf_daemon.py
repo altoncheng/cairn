@@ -4,12 +4,13 @@ import json
 import hashlib
 import datetime
 import re
+import sys
 import time
 import yaml
 import subprocess
 import sqlite3
 
-from okf_common import (job_start, VAULT_PATH, DATA_DIR, cairn_health, ROOT_INSTRUCTIONS, utc_stamp, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
+from okf_common import (run_job, VAULT_PATH, DATA_DIR, cairn_health, jobs_health, ROOT_INSTRUCTIONS, utc_stamp, load_env, extract_frontmatter, write_if_unchanged, strip_data_uris,
                         ask_claude, ai_ready, AI_UNAVAILABLE, cfg)
 import okf_memory
 import okf_scorecard
@@ -534,7 +535,7 @@ def main():
             print(f"  context budget failed: {e}")
             budget = "context budget failed"
         health = okf_memory.health_line(stale, ai_mode(), okf_memory.sync_status(), vectors,
-                                        cairn_health(), budget)
+                                        cairn_health(), budget, jobs_health())
     except Exception as e:
         print(f"  now.md failed: {e}")
         health = f"> health: now.md failed ({type(e).__name__}) · descriptions {ai_mode()}"
@@ -552,6 +553,4 @@ def main():
     print("OKF Zero-Touch Daemon finished.")
 
 if __name__ == '__main__':
-    if not job_start("okf_daemon"):
-        raise SystemExit(0)
-    main()
+    sys.exit(run_job("okf_daemon", main))

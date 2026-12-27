@@ -15,7 +15,7 @@ In testing, the Distill thoughts card added little and the Wiki health check had
 
 ## What
 
-**1. The agent runs the check-in.** While a Review Growth card is open on the board, `now.md` shows one line that says a check-in is due, which skill to use, and to offer it once, after the owner's request is done. The agent then says, in under 80 words:
+**1. The agent runs the check-in.** While a Review Growth card is open on the board, `now.md` shows one line that says a check-in is due and names the skill, which holds the manners: once a day, after the owner's request is done. The agent then says, in under 80 words:
 
 1. one thing that went well, with its number;
 2. the one goal that most needs attention, with its number;

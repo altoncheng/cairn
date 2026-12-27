@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from okf_common import VAULT_PATH, DATA_DIR, load_env, ask_claude, in_card_folder, cfg, rel, job_start, write_if_unchanged  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, load_env, ask_claude, in_card_folder, cfg, rel, run_job, write_if_unchanged  # noqa: E402
 
 import bases_cards as bc  # noqa: E402
 split_card = bc.split_card
@@ -357,6 +357,4 @@ def main():
 
 
 if __name__ == "__main__":
-    if not job_start("okf_file_thoughts"):
-        sys.exit(0)
-    sys.exit(main())
+    sys.exit(run_job("okf_file_thoughts", main))

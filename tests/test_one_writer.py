@@ -60,7 +60,7 @@ class JobLock(Sandbox):
     def test_every_scheduled_job_takes_its_lock(self):
         for job in ("okf_daemon", "okf_file_thoughts", "okf_sync_tidy", "okf_wiki_lint", "okf_vectors"):
             with open(os.path.join(SCRIPTS, job + ".py"), encoding="utf-8") as fh:
-                self.assertIn('job_start("%s")' % job, fh.read(), job)
+                self.assertIn('run_job("%s", main)' % job, fh.read(), job)
 
 
 class JobsMachine(Sandbox):

@@ -1,6 +1,6 @@
 # Spec: Cairn reviews itself (queue 25)
 
-- **Status:** Agreed 2026-12-26; the script waits for the first review by hand
+- **Status:** Agreed 2026-12-26; the script is on hold until a second review by hand
 - **Date:** 2026-12-26
 - **Serves:** Journey 6 (instructions that keep up)
 - **Door:** one-way once the script ships (a new note, a new history file, a new flag); the hand-run first review is two-way
@@ -28,6 +28,7 @@ Cairn's evaluation says whether answers are right. Nothing says whether the syst
 | Are the instructions lean? | each file against its budget | the context budget |
 | Does the edit checker earn its place? | edits stopped, changes accepted | a new count, kept from now on |
 | Are the notes healthy? | broken links, empty notes, sync warnings | the wiki and sync reports |
+| Do the scheduled jobs work? | failures per job | the run records behind the health line |
 | Can the numbers be trusted? | sources that gave nothing, and any measure stuck at 0 or "no data" for a month | all of the above |
 
 **2. An agent assesses** (skill `cairn_review`): at most **three** proposals, each with the number behind it, the target it should move, what it costs, and one of *cut*, *fix*, *change*. It opens with what became of last month's proposals. "Nothing worth changing" is a good result and is said in one line.
@@ -85,4 +86,4 @@ Settled after the first review by hand; these hold whatever it finds.
 
 ## Open questions
 
-- None before the first review by hand.
+- Is the script worth building? The first review (2026-12-26) led to three accepted proposals, all from file sizes, job logs and session counts. Two weeks of data were too few to judge which skills or files earn their place, so a second review by hand comes first.

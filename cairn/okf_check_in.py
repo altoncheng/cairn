@@ -76,8 +76,7 @@ def due_line(vault, today):
         return ""
     if recorded_today(vault, today):
         return ""
-    return ("- Weekly check-in due (card %s): offer it once with skill weekly_review, after the owner's "
-            "request is done; never during project work" % (cards[-1].get("repeat_date") or "undated"))
+    return "- Weekly check-in due (card %s): skill weekly_review" % (cards[-1].get("repeat_date") or "undated")
 
 
 def record(vault, today, text):

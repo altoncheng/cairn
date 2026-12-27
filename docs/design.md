@@ -229,9 +229,9 @@ Repeat templates live in `Active/Tasks/Repeats/` with `repeat_board`, `repeat` (
 | Coming up | `- YYYY-MM-DD: what` bullets under working memory's `## Coming up` |
 | now.md projects | `## Projects (N active, …)`, one line per active pointer note: `- Name (kind) · last commit YYYY-MM-DD · next: …`, or `· repo missing: <path>`; never cut for length (at most 9 lines) |
 | Scorecard projects | a `**Projects**` block on the Review Growth card, `- Name: no commit or status-log entry for N days. Keep, change or kill?`, only when an active project has been quiet 14 days |
-| Check-in line | `now.md` `## Check-in`: `- Weekly check-in due (card YYYY-MM-DD): …`, while a weekly card is open, no quarterly card is, and none was offered today |
+| Check-in line | `now.md` `## Check-in`: `- Weekly check-in due (card YYYY-MM-DD): skill weekly_review`, while a weekly card is open, no quarterly card is, and none was offered today |
 | Check-ins | `AI/Memory/check_ins.md`: `- YYYY-MM-DD: offered` or `- YYYY-MM-DD: <goal>: act\|retarget\|let go: <the owner's words>` |
-| Health line | first lines of `AI/System/log.md`: `> last_run: …` and `> health: …`; the health part lists memory, AI mode, sync, the context budget (`okf_budget.py`, from the budget note), vectors and the installed Cairn version |
+| Health line | first lines of `AI/System/log.md`: `> last_run: …` and `> health: …`; the health part lists memory, AI mode, sync, failed jobs, the context budget (`okf_budget.py`, from the budget note), vectors and the installed Cairn version |
 
 ### 4.5 Database
 
@@ -327,6 +327,7 @@ Rules every change must keep. Specs cite them by number; each should have a test
 | Card edited while the AI was choosing | I1 (`Card.save` checks) | Edit kept; proposal retried next run |
 | A job started while its last run is still going | Per-job lock | `<job>: already running, exiting`, exit 0 |
 | Jobs scheduled on a second machine | `jobs_machine` | `<job>: scheduled jobs run on <hub>; this is <name>, exiting`, exit 0; the health line's time stamp shows the hub's last run |
+| A scheduled job crashes, exits with an error or is killed | `run_job` records how each run ended in `<data dir>/jobs/` (the error's type only); health line `JOBS FAILED: <job> N in 24h (<error>, last <time>)` | Shown for a day after a failure, and until the job next succeeds. A daemon that fails can't write the line: its `last_run` goes stale instead |
 | Planted instructions in a note | I4 | Reported to the owner, not followed |
 | Vector store stale or missing | Health line `vectors <age>, N notes behind`; search's `keyword only (<reason>)` line | Changed notes found by keyword only until the next build; over 7 days behind, search is keyword only |
 | Vector model missing or altered | Hash check in `okf_embed.py` | Search keyword only, with the reason; `okf_vectors.py` refuses to build |

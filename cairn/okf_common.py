@@ -213,6 +213,85 @@ def job_start(job, data_dir=None):
     return True
 
 
+JOB_STUCK_HOURS = 6         # a run still marked "running" after this long was killed
+
+
+def _job_record(path):
+    """A job's record {started, state, failures: [[time, why]]}; an empty one if unreadable."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            r = json.load(fh)
+        datetime.datetime.fromisoformat(r["started"])
+        for when, why in r["failures"]:
+            datetime.datetime.fromisoformat(when), str(why)
+        return {"started": r["started"], "state": str(r["state"]), "failures": r["failures"]}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"started": "", "state": "", "failures": []}
+
+
+def run_job(job, main):
+    """Run a scheduled job's main() under its lock (job_start) and record how it ended in
+    <data dir>/jobs/<job>.json, so jobs_health() can name a job that fails: cron hides it.
+    Returns the exit code; a crash is recorded and raised again. Only the error's type is
+    kept. A --dry-run is not recorded, and a record that can't be written stops nothing."""
+    if not job_start(job):
+        return 0
+    path = os.path.join(DATA_DIR, "jobs", job + ".json")
+    record = _job_record(path)
+    now = datetime.datetime.now()
+    record["started"] = now.isoformat(timespec="seconds")
+
+    def save(state, why=""):
+        if "--dry-run" in sys.argv:
+            return
+        if why:
+            record["failures"].append([record["started"], why])
+        day_ago = (now - datetime.timedelta(days=1)).isoformat(timespec="seconds")
+        record["failures"] = [f for f in record["failures"] if f[0] >= day_ago]
+        record["state"] = state
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            atomic_write(path, json.dumps(record))
+        except OSError as e:
+            print("%s: run record not written (%s)" % (job, type(e).__name__), flush=True)
+
+    save("running")
+    try:
+        code = main()
+    except SystemExit as e:
+        code = e.code
+    except BaseException as e:
+        save("failed", type(e).__name__)
+        raise
+    if code in (None, 0):
+        save("ok")
+        return 0
+    save("failed", "exit %s" % (code if isinstance(code, int) else 1))
+    return code
+
+
+def jobs_health(data_dir=None, now=None):
+    """Health-line text naming scheduled jobs that failed in the last 24 hours, or whose
+    last run failed or never finished. "" when all is well."""
+    folder, now, out = os.path.join(data_dir or DATA_DIR, "jobs"), now or datetime.datetime.now(), []
+    day_ago = (now - datetime.timedelta(days=1)).isoformat(timespec="seconds")
+    stuck = (now - datetime.timedelta(hours=JOB_STUCK_HOURS)).isoformat(timespec="seconds")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith(".json") or name.startswith("."):
+            continue
+        r = _job_record(os.path.join(folder, name))
+        recent = [f for f in r["failures"] if f[0] >= day_ago]
+        if recent:
+            out.append("%s %d in 24h (%s, last %s)" % (name[:-5], len(recent), recent[-1][1],
+                                                       recent[-1][0][:16].replace("T", " ")))
+        elif r["state"] == "failed":
+            why = r["failures"][-1][1] if r["failures"] else "failed"
+            out.append("%s last run %s (%s)" % (name[:-5], r["started"][:16].replace("T", " "), why))
+        elif r["state"] == "running" and r["started"] < stuck:
+            out.append("%s last run %s (didn't finish)" % (name[:-5], r["started"][:16].replace("T", " ")))
+    return "JOBS FAILED: " + "; ".join(out) if out else ""
+
+
 def utc_stamp(seconds=False):
     """Now in UTC as 'YYYY-MM-DDTHH:MM:SS[.ffffff]Z', the index's timestamp format.
 

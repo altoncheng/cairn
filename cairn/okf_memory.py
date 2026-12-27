@@ -552,10 +552,11 @@ def write_now(vault=VAULT_PATH, today=None):
     return stale
 
 
-def health_line(stale, ai_mode, sync=None, vectors="", cairn="", budget=""):
+def health_line(stale, ai_mode, sync=None, vectors="", cairn="", budget="", jobs=""):
     """One line for the top of log.md, read by agents at boot. budget: okf_budget.health_part()
     ("context 6.6k/7.5k"); vectors: okf_vectors.health(); cairn: okf_common.cairn_health()
-    (installed version and hand edits)."""
+    (installed version and hand edits); jobs: okf_common.jobs_health() (scheduled jobs that
+    failed)."""
     if stale:
         memory = "%d stale (%s)" % (len(stale), "; ".join(t for t, _ in stale))
     else:
@@ -564,6 +565,8 @@ def health_line(stale, ai_mode, sync=None, vectors="", cairn="", budget=""):
     if sync is not None:
         problems = len(sync.get("warnings") or []) + bool(sync.get("identical_twins"))
         line += " · sync " + ("PROBLEM, see now.md" if problems else "ok")
+    if jobs:
+        line += " · " + jobs
     if budget:
         line += " · " + budget
     if vectors:

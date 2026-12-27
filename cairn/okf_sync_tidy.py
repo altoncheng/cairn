@@ -49,7 +49,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from okf_common import VAULT_PATH, DATA_DIR, cfg, job_start  # noqa: E402
+from okf_common import VAULT_PATH, DATA_DIR, cfg, run_job  # noqa: E402
 
 CONFIG_DIRS = tuple(cfg("sync", "config_dirs"))
 NUMBERED = re.compile(r"^(.+) (\d+)(\.[A-Za-z0-9]+)$")
@@ -92,7 +92,8 @@ def config_conflicts(vault):
 
 
 def move_aside(path, vault, dest_root):
-    """Move `path` under dest_root, keeping its path inside the vault; never overwrite."""
+    """Move `path` under dest_root, keeping its path inside the vault; never overwrite.
+    Returns None if the file is gone: iCloud may remove a conflict copy at any moment."""
     rel = os.path.relpath(path, vault)
     dest = os.path.join(dest_root, rel)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -101,7 +102,12 @@ def move_aside(path, vault, dest_root):
     while os.path.exists(dest):
         dest = "%s.%d%s" % (base, n, ext)
         n += 1
-    shutil.move(path, dest)
+    try:
+        shutil.move(path, dest)
+    except FileNotFoundError:
+        if os.path.lexists(path):
+            raise
+        return None
     return dest
 
 
@@ -115,7 +121,11 @@ def identical_twins(vault):
                 continue
             p = os.path.join(root, name)
             twin = twin_of(p)
-            if twin and filecmp.cmp(twin, p, shallow=False):
+            try:
+                same = twin and filecmp.cmp(twin, p, shallow=False)
+            except FileNotFoundError:       # removed by a sync meanwhile
+                same = False
+            if same:
                 out.append(os.path.relpath(p, vault))
     return sorted(out)
 
@@ -173,15 +183,18 @@ def run(vault=VAULT_PATH, data_dir=DATA_DIR, now=None, dry_run=False):
     now = now or datetime.datetime.now()
     status = load_status(data_dir)
     conflicts = config_conflicts(vault)
+    dest_root = os.path.join(data_dir, "obsidian-conflicts", now.strftime("%Y-%m-%d"))
+    if not dry_run:
+        moved = []
+        for p in conflicts:
+            if move_aside(p, vault, dest_root):
+                moved.append(p)
+            time.sleep(PACE)
+        conflicts = moved
     sources = {}
     for p in conflicts:
         s = source_of(p, vault)
         sources[s] = sources.get(s, 0) + 1
-    dest_root = os.path.join(data_dir, "obsidian-conflicts", now.strftime("%Y-%m-%d"))
-    if not dry_run:
-        for p in conflicts:
-            move_aside(p, vault, dest_root)
-            time.sleep(PACE)
 
     # Keep a week of [time, count, {source file: count}] so the warning can look at the
     # last 24 hours. Entries from before 2026-12-19 have no breakdown ("earlier copies").
@@ -247,6 +260,4 @@ def main():
 
 
 if __name__ == "__main__":
-    if not job_start("okf_sync_tidy"):
-        sys.exit(0)
-    main()
+    sys.exit(run_job("okf_sync_tidy", main))
