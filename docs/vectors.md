@@ -15,7 +15,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
 1. Install the libraries for the Python you'll use:
 
    ```bash
-   python3 -m pip install -r requirements-vectors.txt
+   .venv/bin/python -m pip install -r requirements-vectors.txt
    ```
 
 2. Download the model once. Cairn never downloads anything itself. This is the archive ChromaDB publishes:
@@ -43,7 +43,7 @@ Everything runs on the hub computer. Nothing is sent anywhere, and there's no co
 4. Build the vector store:
 
    ```bash
-   python3 cairn/okf_vectors.py
+   .venv/bin/python cairn/okf_vectors.py
    ```
 
 5. Keep it fresh. Add a cron line that runs after the indexer, with the Python that has the libraries. For example, 15 minutes after each 6-hourly index run:

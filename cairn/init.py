@@ -169,14 +169,14 @@ def init(vault, dry_run=False, out=print, today=None):
     if dry_run:
         out("\nDry run: nothing was written.")
         return 0
-    py = "python3"
+    py = '"%s"' % sys.executable  # this one has PyYAML and is new enough; cron's python3 may not be
     out("""
 Done. Next:
 
 1. Install the scripts into the vault (run it again after updating Cairn):
      {py} "{i}" "{v}"
 2. Open the vault in Obsidian, turn on the Bases core plugin, and install
-   Kanban Card Actions (search GitHub for kanban-card-actions) for the board.
+   Kanban Card Actions (Settings, Community plugins, Browse) for the board.
 3. Take the vault guard's first baseline:
      {py} "{h}/vault_guard.py" --init
 4. Build the index once (optional: `claude setup-token`, then put

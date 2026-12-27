@@ -44,14 +44,15 @@ Cairn is for people comfortable with a terminal. In its current state it wants:
 ```bash
 git clone <this repository's URL> cairn
 cd cairn
-python3 -m pip install pyyaml          # only the indexer needs it
-python3 cairn/init.py ~/Documents/MyVault
-python3 cairn/install.py ~/Documents/MyVault   # copies the scripts into the vault
+python3 -m venv .venv                            # a private Python for Cairn
+.venv/bin/python -m pip install pyyaml           # only the indexer needs it
+.venv/bin/python cairn/init.py ~/Documents/MyVault
+.venv/bin/python cairn/install.py ~/Documents/MyVault   # copies the scripts into the vault
 ```
 
-`init` copies in the starter notes (never overwriting anything), writes `AI/okf.config.json` in the vault, registers the edit-checker hook for Claude Code, and prints the rest: take the guard's first baseline, run the indexer once, and add the cron lines. Optionally, `init.py <vault> --link-global` makes Claude Code and Gemini CLI load the vault's global rules (`AI/global.md`) in every session, in any folder. Full walkthrough: [docs/setup.md](docs/setup.md).
+`init` copies in the starter notes (never overwriting anything), writes `AI/okf.config.json` in the vault, registers the edit-checker hook for Claude Code, and prints the rest, ready to paste: take the guard's first baseline, run the indexer once, and add the cron lines. Optionally, `init.py <vault> --link-global` makes Claude Code and Gemini CLI load the vault's global rules (`AI/global.md`) in every session, in any folder. Full walkthrough: [docs/setup.md](docs/setup.md).
 
-Then, in Obsidian, turn on the **Bases** core plugin and install **Kanban Card Actions** (search GitHub for `kanban-card-actions`), which draws the board and gives cards labels, archiving and repeats.
+Then, in Obsidian, turn on the **Bases** core plugin and install **Kanban Card Actions** (Settings → Community plugins → Browse), which draws the board and gives cards labels, archiving and repeats.
 
 ## What's in the repo
 

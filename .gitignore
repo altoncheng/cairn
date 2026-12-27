@@ -39,6 +39,7 @@ okf.config.json
 .env.*
 !.env.example
 *.db
+.venv/
 __pycache__/
 .DS_Store
 

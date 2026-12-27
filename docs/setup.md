@@ -7,16 +7,21 @@ Do this on the **hub**: the one computer that stays on, runs the scheduled scrip
 ```bash
 git clone <this repository's URL> cairn
 cd cairn
-python3 -m pip install pyyaml
+python3 -m venv .venv
+.venv/bin/python -m pip install pyyaml
 ```
 
-Install Python 3.13; 3.10 is the oldest that works, and it no longer gets security updates. Only the indexer needs PyYAML; if cron uses a different Python than your shell, install it for that one too (on macOS, cron's `/usr/bin/python3` may be older than 3.10: point cron at a newer one).
+Use `git clone`, not a downloaded ZIP: `install.py` records which version it installed, and it reads that from git.
+
+Install Python 3.13 first; 3.10 is the oldest that works, and it no longer gets security updates. Check yours with `python3 --version`.
+
+The `.venv` folder is a private copy of Python for Cairn. Many Homebrew and Linux Pythons refuse `pip install` outside one ("externally-managed-environment"), and it gives the scheduled jobs a Python that is new enough and has PyYAML, which the indexer needs. On Debian or Ubuntu, `python3 -m venv` may first ask for `sudo apt install python3-venv`. Keep the `cairn` folder where it is after setup, because the scheduled jobs use the Python inside it.
 
 ## 2. Set up a vault
 
 ```bash
-python3 cairn/init.py ~/Documents/MyVault --dry-run   # see what it would write
-python3 cairn/init.py ~/Documents/MyVault
+.venv/bin/python cairn/init.py ~/Documents/MyVault --dry-run   # see what it would write
+.venv/bin/python cairn/init.py ~/Documents/MyVault
 ```
 
 It works on a new folder or on a vault you already use. It only creates files that don't exist, and it never overwrites or deletes anything. It writes:
@@ -25,7 +30,9 @@ It works on a new folder or on a vault you already use. It only creates files th
 - `AI/okf.config.json` in the vault, your settings (it travels with the vault);
 - `<vault>/.claude/settings.json` with the edit-checker hooks, if the vault doesn't have one.
 
-Then install the scripts into the vault: `python3 cairn/install.py ~/Documents/MyVault`. It copies them to `AI/Scripts/` with a lock file; run it again after you update Cairn. Don't edit the installed copies: the next install stops on a hand edit, and the health line flags it.
+`init` ends by printing the remaining commands with your paths filled in, so you can paste those instead of the ones below.
+
+Then install the scripts into the vault: `.venv/bin/python cairn/install.py ~/Documents/MyVault`. It copies them to `AI/Scripts/` with a lock file; run it again after you update Cairn. Don't edit the installed copies: the next install stops on a hand edit, and the health line flags it.
 
 When the indexer runs from a checkout it also restores any missing system file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, working memory, profile, skill registry) on each run, again never overwriting. It never creates user data such as boards or the journal.
 
@@ -34,7 +41,7 @@ When the indexer runs from a checkout it also restores any missing system file (
 ## 3. Obsidian
 
 1. Open the vault. In Settings → Core plugins, turn on **Bases**.
-2. Install **Kanban Card Actions** (search GitHub for `kanban-card-actions`; its README lists the install options). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
+2. Install **Kanban Card Actions** (Settings → Community plugins → Browse). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
 3. Open `Active/Tasks.base`.
 
 To stop a repeat card, move its template from `Active/Tasks/Repeats/` into a `Stopped/` folder there.
@@ -88,17 +95,19 @@ Put the token it prints in `<vault>/AI/Scripts/.env` as `CLAUDE_CODE_OAUTH_TOKEN
 
 ## 6. Run it, then schedule it
 
+`<cairn>` is the full path of the folder you cloned.
+
 ```bash
-python3 "<vault>/AI/Scripts/okf_daemon.py"
+"<cairn>/.venv/bin/python" "<vault>/AI/Scripts/okf_daemon.py"
 ```
 
 Then `crontab -e` (on Windows, which is untested, Task Scheduler):
 
 ```
-0 */6 * * *  python3 "<vault>/AI/Scripts/okf_daemon.py"
-*/30 * * * * python3 "<vault>/AI/Scripts/okf_file_thoughts.py"
-0 * * * *    python3 "<vault>/AI/Scripts/okf_sync_tidy.py"
-0 3 1 * *    python3 "<vault>/AI/Scripts/okf_wiki_lint.py"
+0 */6 * * *  "<cairn>/.venv/bin/python" "<vault>/AI/Scripts/okf_daemon.py"
+*/30 * * * * "<cairn>/.venv/bin/python" "<vault>/AI/Scripts/okf_file_thoughts.py"
+0 * * * *    "<cairn>/.venv/bin/python" "<vault>/AI/Scripts/okf_sync_tidy.py"
+0 3 1 * *    "<cairn>/.venv/bin/python" "<vault>/AI/Scripts/okf_wiki_lint.py"
 ```
 
 Cron doesn't run while the computer sleeps, and it doesn't make up missed runs, so keep the hub awake or expect `now.md` and filing to wait for the next run. If a second computer could ever run these jobs on the same synced vault, set `jobs_machine` in `AI/okf.config.json` to the hub's name: the jobs then exit at once anywhere else.
