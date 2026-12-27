@@ -19,6 +19,7 @@
 !GEMINI.md
 !specs/*.md
 !LICENSE
+!NOTICE
 !docs/*.md
 !cairn/*.py
 !cairn/MANIFEST

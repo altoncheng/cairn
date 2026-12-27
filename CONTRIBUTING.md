@@ -15,6 +15,8 @@ Open an issue with what you ran, what happened and what you expected, plus your 
 3. Run `python3 -m unittest discover -s tests` and `python3 cairn/check_links.py .`
 4. Open a pull request that says what was wrong and how you checked the fix. If an AI agent wrote it, say so, and read the change yourself first.
 
+By sending a fix you agree it's shared under Cairn's license, [Apache 2.0](LICENSE).
+
 A new file is ignored by git until it's added to the allow list in `.gitignore`. That's on purpose.
 
 ## Ask first

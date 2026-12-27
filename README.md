@@ -106,4 +106,4 @@ Working and in daily use, newly generalized, and [tested against plain notes](do
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). You can use, change and share Cairn, including commercially. If you pass it on, keep the license and the credit in [NOTICE](NOTICE), and say which files you changed. It covers Cairn's own files; your notes and projects stay yours.

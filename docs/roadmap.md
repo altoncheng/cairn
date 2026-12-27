@@ -34,7 +34,7 @@ Cairn is what the owner's own vault actually runs, so every daily use tests it.
 Other people can set it up without help.
 
 - Publish to GitHub, with the privacy scan's terms set as a secret.
-- Settle the license before publishing: the owner is choosing one (2026-12-26). Past commits get the same license as the current files.
+- ~~Settle the license.~~ Apache 2.0, chosen by the owner 2026-12-26 so that credit travels with copies. Past commits get the same license as the current files.
 - Publish from a cleaned history, as a new GitHub repo. The full-history privacy review (2026-12-26) found no secrets, private addresses or note text, and a few private names and one personal detail; the current files are reworded, and the old wording is removed from past commits at release. A new repo, because the private one's pull requests keep pointing at old commits. Commit ids change, so ids quoted in the docs are updated or dropped then.
 - ~~The evaluation summary in the README.~~ Done 2026-12-25, with the README rewritten for the lean setup (agents browse from the map, `now.md` and working memory; the index is for people and scripts).
 - ~~A timed run-through of `docs/setup.md` by someone new. (queue 2)~~ Waived by the owner 2026-12-26: people who try it can report problems or send fixes ([CONTRIBUTING.md](../CONTRIBUTING.md)). The automated fresh-setup check still runs on every push.
