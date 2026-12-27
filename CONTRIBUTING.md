@@ -10,7 +10,7 @@ Open an issue with what you ran, what happened and what you expected, plus your 
 
 ## Send a fix
 
-1. Fork and clone the repo, then turn on the pre-commit check: `git config core.hooksPath .githooks`. It stops commits that contain home folder paths, email addresses or keys. To catch your own names and note titles too, list them one per line in a `.privacy-terms` file, which git ignores.
+1. Fork and clone the repo, then turn on the pre-commit check: `git config core.hooksPath .githooks`. It stops commits that contain home folder paths, email addresses or keys. To catch your own names and note titles too, list them one per line in a `.privacy-terms` file, which git ignores. The scan can't read images, so it blocks any that aren't listed in `.privacy-reviewed`: say in the pull request what a new image shows, and the maintainer checks it and adds it.
 2. Write a failing test, then the fix. Tests build throwaway vaults with made-up names; never use a real vault.
 3. Run `python3 -m unittest discover -s tests` and `python3 cairn/check_links.py .`
 4. Open a pull request that says what was wrong and how you checked the fix. If an AI agent wrote it, say so, and read the change yourself first.

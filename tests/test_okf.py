@@ -157,6 +157,14 @@ class Init(unittest.TestCase):
             hooks = json.load(fh)["hooks"]
         self.assertIn("--hook", hooks["PostToolUse"][0]["hooks"][0]["command"])
 
+    def test_next_steps_use_the_python_that_ran_init(self):
+        # Cron's own python3 may be too old or lack PyYAML, so the printed commands name this one.
+        text = self.run_init()[1]
+        steps = [line for line in text.splitlines() if ".py\"" in line]
+        self.assertEqual(len(steps), 8)
+        for line in steps:
+            self.assertIn('"%s" "' % sys.executable, line)
+
     def test_dates_are_filled_in(self):
         code = self.init.init(self.vault, out=lambda *_: None, today=datetime.date(2027, 11, 17))
         with open(os.path.join(self.vault, "AI", "Memory", "working_memory.md")) as fh:

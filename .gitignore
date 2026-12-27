@@ -8,6 +8,7 @@
 !.githooks/pre-commit
 !.github/workflows/*.yml
 !scripts/privacy_scan.py
+!.privacy-reviewed
 !scripts/fresh_setup_check.py
 !.github/dependabot.yml
 
@@ -21,6 +22,7 @@
 !LICENSE
 !NOTICE
 !docs/*.md
+!docs/*.png
 !cairn/*.py
 !cairn/MANIFEST
 !requirements-vectors.txt
@@ -39,6 +41,7 @@ okf.config.json
 .env.*
 !.env.example
 *.db
+.venv/
 __pycache__/
 .DS_Store
 
