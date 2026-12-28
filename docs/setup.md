@@ -5,7 +5,7 @@ Do this on the **hub**: the one computer that stays on, runs the scheduled scrip
 ## 1. Get the code
 
 ```bash
-git clone <this repository's URL> cairn
+git clone <URL> cairn    # copy the URL from the green Code button on the repo's GitHub page
 cd cairn
 python3 -m venv .venv
 .venv/bin/python -m pip install pyyaml
@@ -41,7 +41,7 @@ When the indexer runs from a checkout it also restores any missing system file (
 ## 3. Obsidian
 
 1. Open the vault. In Settings → Core plugins, turn on **Bases**.
-2. Install **Kanban Card Actions** (Settings → Community plugins → Browse). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
+2. Install **[Kanban Card Actions](https://community.obsidian.md/plugins/kanban-card-actions)** (Settings → Community plugins → Browse). It draws `Active/Tasks.base` as a board and adds labels, archiving and the repeat cards in `Active/Tasks/Repeats/`.
 3. Open `Active/Tasks.base`.
 
 To stop a repeat card, move its template from `Active/Tasks/Repeats/` into a `Stopped/` folder there.
